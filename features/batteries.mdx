@@ -1,0 +1,78 @@
+---
+title: 'Battery tracking'
+description: 'Track charge cycles for rechargeable batteries in your household'
+keywords: ['batteries', 'charge cycles', 'rechargeable', 'tracking', 'maintenance']
+---
+
+## Overview
+
+Battery tracking lets you monitor the rechargeable batteries in your household — remotes, flashlights, toys, smoke detectors, and anything else that needs a periodic charge. Grocy tracks when each battery was last charged and tells you when it's due for another charge.
+
+The batteries overview (`/batteriesoverview`) shows all your batteries with:
+
+- Last charged date
+- Next estimated charge date
+- Due status: overdue, due today, or due soon
+
+<Note>
+  How many days ahead counts as "due soon" is configurable per user via **Batteries** → **Due soon days** (default: 5 days).
+</Note>
+
+## Creating a battery
+
+Navigate to **Batteries** → **Manage batteries** → **Add battery**, or go to `/battery/new`.
+
+| Field | Description |
+|---|---|
+| **Name** | The battery name (e.g. "Living room remote", "Doorbell batteries") |
+| **Description** | Optional notes about the battery or the device it's in |
+| **Charge interval days** | How many days between charges. Set to `0` for batteries with no fixed interval — they'll appear in the list without a due date. |
+
+## Tracking a charge cycle
+
+<Steps>
+  <Step title="From the batteries overview">
+    Click **Track charge** next to a battery to record that you charged it right now. Grocy logs the current timestamp and calculates the next charge due date based on the charge interval.
+  </Step>
+  <Step title="Track with a specific date">
+    Use the dropdown on the **Track charge** button to enter a specific date and time. This is useful if you charged the batteries earlier but forgot to log it.
+  </Step>
+  <Step title="Undo a charge cycle">
+    Use **Undo** to reverse the most recent charge cycle entry for a battery.
+  </Step>
+</Steps>
+
+## Quick tracking page
+
+The battery tracking page (`/batterytracking`) is a streamlined interface for quickly logging charge cycles without navigating the full overview. Select the battery and optionally a tracked time, then submit.
+
+## Battery journal
+
+The battery journal (`/batteriesjournal`) shows the complete history of all charge cycle entries. By default it shows the last 24 months. You can filter by battery or adjust the time window via `?months=N`.
+
+Each journal entry records:
+
+- Which battery was charged
+- When the charge was tracked
+- Whether it was undone
+
+## Battery Grocycode
+
+Each battery has a Grocycode barcode accessible at `/battery/{batteryId}/grocycode`. Print and attach this label to the battery or its device. Scanning the code with a barcode reader lets you quickly pull up or pre-fill that battery on the tracking page.
+
+## API
+
+You can manage batteries programmatically:
+
+```http
+GET  /api/batteries                            # List all batteries with current status
+GET  /api/batteries/{batteryId}                # Get details for a specific battery
+POST /api/batteries/{batteryId}/charge         # Track a charge cycle
+POST /api/batteries/charge-cycles/{id}/undo    # Undo a charge cycle
+```
+
+## User settings reference
+
+| Setting | Default | Description |
+|---|---|---|
+| `batteries_due_soon_days` | `5` | Days ahead that counts as "due soon" |

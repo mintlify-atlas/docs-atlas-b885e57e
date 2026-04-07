@@ -1,0 +1,135 @@
+---
+title: "Installation"
+description: "How to install Grocy on your server"
+---
+
+## Prerequisites
+
+Before you install Grocy, make sure your server meets the following requirements:
+
+- **PHP 8.5** with the extensions: `fileinfo`, `pdo_sqlite`, `gd`, `ctype`, `intl`, `zlib`, `mbstring`
+- **SQLite 3.40+**
+- A recent version of Firefox, Chrome, or Edge for the web frontend
+
+<Note>
+  Grocy stores all data in an SQLite database. No MySQL or PostgreSQL setup is required.
+</Note>
+
+## Install from a release
+
+<Steps>
+  <Step title="Download the latest release">
+    Download the latest release archive from [releases.grocy.info/latest](https://releases.grocy.info/latest) and unpack it to your server.
+
+    ```bash
+    wget https://releases.grocy.info/latest -O grocy-latest.zip
+    unzip grocy-latest.zip -d grocy
+    ```
+  </Step>
+
+  <Step title="Create your config file">
+    Copy the distributed config template to the data directory:
+
+    ```bash
+    cp config-dist.php data/config.php
+    ```
+
+    Open `data/config.php` and adjust the settings to match your environment. See [Configuration](/configuration) for a full reference.
+  </Step>
+
+  <Step title="Make the data directory writable">
+    Grocy writes its database, logs, and uploads to the `data/` directory. Make sure your web server user can write to it:
+
+    ```bash
+    chown -R www-data:www-data data/
+    chmod -R 775 data/
+    ```
+  </Step>
+
+  <Step title="Point your web server root to the public/ directory">
+    The document root of your virtual host must point to the `public/` directory, not the project root.
+
+    <Tabs>
+      <Tab title="Nginx">
+        Add the following `try_files` directive inside your `location` block so that URL rewriting works correctly:
+
+        ```nginx
+        server {
+            listen 80;
+            server_name grocy.example.com;
+            root /var/www/grocy/public;
+            index index.php;
+
+            location / {
+                try_files $uri /index.php$is_args$query_string;
+            }
+
+            location ~ \.php$ {
+                fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+                fastcgi_index index.php;
+                include fastcgi_params;
+                fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+            }
+        }
+        ```
+
+        If your Nginx setup does not support URL rewriting, set `DISABLE_URL_REWRITING` to `true` in `data/config.php` instead. See [Configuration](/configuration#url-settings) for details.
+      </Tab>
+      <Tab title="Apache">
+        Grocy ships with an `.htaccess` file in the `public/` directory. Standard Apache configurations with `mod_rewrite` enabled will work without any additional setup.
+
+        Make sure `AllowOverride All` is set for your document root:
+
+        ```apache
+        <Directory /var/www/grocy/public>
+            AllowOverride All
+            Require all granted
+        </Directory>
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Log in and change the default password">
+    Open your browser and navigate to your Grocy URL. The default credentials are:
+
+    - **Username:** `admin`
+    - **Password:** `admin`
+
+    <Warning>
+      Change the default password immediately after your first login. Use the user menu in the top-right corner to access your account settings.
+    </Warning>
+  </Step>
+</Steps>
+
+## Docker
+
+The recommended Docker image is maintained by LinuxServer.io:
+
+```bash
+docker pull lscr.io/linuxserver/grocy:latest
+```
+
+See the full setup guide and available environment variables at [hub.docker.com/r/linuxserver/grocy](https://hub.docker.com/r/linuxserver/grocy).
+
+## Grocy Desktop (Windows)
+
+If you want to run Grocy on Windows without managing a web server, use **Grocy Desktop**. It runs Grocy as a normal desktop application with no server configuration required.
+
+- Download the latest installer directly: [releases.grocy.info/latest-desktop](https://releases.grocy.info/latest-desktop)
+- Or install from the [Microsoft Store](https://apps.microsoft.com/detail/9NWB1TRNNKSF)
+
+Installation is two clicks. Authentication is disabled automatically in desktop mode.
+
+## Install from the release branch
+
+As an alternative to downloading a zip archive, you can clone the `release` branch of the repository. The `release` branch always points to the latest stable version:
+
+```bash
+git clone -b release https://github.com/grocy/grocy.git
+cd grocy
+composer install --no-dev --optimize-autoloader
+yarn install
+```
+
+Then follow the same steps from [Create your config file](#install-from-a-release) onwards.

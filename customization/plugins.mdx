@@ -1,0 +1,238 @@
+---
+title: "Barcode Lookup Plugins"
+description: "Build a custom plugin to look up product details from any external source"
+keywords: ["barcode lookup", "plugin", "Open Food Facts", "custom plugin", "external lookup"]
+---
+
+Barcode lookup plugins let Grocy fetch product details from an external database when you scan an unknown barcode. The built-in plugin queries Open Food Facts, but you can replace it with any source that has a product API.
+
+## How plugins work
+
+When you enter an unknown barcode in the product picker, Grocy calls the configured plugin's `ExecuteLookup` method with the barcode. The plugin queries an external service and returns an associative array with the product details. Grocy then pre-fills the new product form with those details.
+
+If the plugin returns `null`, Grocy shows a "nothing found" message. If the plugin throws an exception, Grocy shows the exception message as an error.
+
+## Built-in plugin
+
+Grocy ships with `OpenFoodFactsBarcodeLookupPlugin`, which queries the [Open Food Facts](https://world.openfoodfacts.org/) API. It is enabled by default:
+
+```php data/config.php
+Setting('STOCK_BARCODE_LOOKUP_PLUGIN', 'OpenFoodFactsBarcodeLookupPlugin');
+```
+
+The plugin uses the Grocy locale to request a localised product name where available, and sets `__image_url` so Grocy automatically downloads the product photo.
+
+## Plugin locations
+
+| Directory | Purpose |
+|---|---|
+| `/plugins/` | Built-in plugins shipped with Grocy |
+| `/data/plugins/` | Your own plugins (survives updates) |
+
+Place your custom plugin PHP file in `/data/plugins/`. The filename (without `.php`) is what you put in the `STOCK_BARCODE_LOOKUP_PLUGIN` setting.
+
+## Configuration
+
+```php data/config.php
+// Use a built-in plugin
+Setting('STOCK_BARCODE_LOOKUP_PLUGIN', 'OpenFoodFactsBarcodeLookupPlugin');
+
+// Use your own plugin from /data/plugins/MyPlugin.php
+Setting('STOCK_BARCODE_LOOKUP_PLUGIN', 'MyPlugin');
+
+// Disable external lookups entirely
+Setting('STOCK_BARCODE_LOOKUP_PLUGIN', '');
+```
+
+## Creating your own plugin
+
+<Steps>
+  <Step title="Create the plugin file">
+    Create a new PHP file in `/data/plugins/`. The filename must match the class name you define inside it.
+
+    ```
+    /data/plugins/MyBarcodeLookupPlugin.php
+    ```
+  </Step>
+  <Step title="Extend BaseBarcodeLookupPlugin">
+    Your class must extend `BaseBarcodeLookupPlugin` and define a `PLUGIN_NAME` constant and an `ExecuteLookup` method.
+
+    Use the annotated `DemoBarcodeLookupPlugin` as a starting point — it demonstrates every available property and shows how to handle all three outcomes (found, not found, error). Rename the class and file to match your plugin:
+
+    ```php /data/plugins/MyBarcodeLookupPlugin.php
+    <?php
+
+    use Grocy\Helpers\BaseBarcodeLookupPlugin;
+
+    /*
+        This class must extend BaseBarcodeLookupPlugin (in namespace Grocy\Helpers)
+    */
+    class MyBarcodeLookupPlugin extends BaseBarcodeLookupPlugin
+    {
+        /*
+            To use this plugin, configure it in data/config.php like this:
+            Setting('STOCK_BARCODE_LOOKUP_PLUGIN', 'MyBarcodeLookupPlugin');
+        */
+
+        /*
+            To try it:
+
+            Call the API function at /api/stock/barcodes/external-lookup/{barcode}
+
+            Or use the product picker workflow "External barcode lookup"
+
+            When you also add ?add=true as a query parameter to the API call,
+            on a successful lookup the product is added to the database and in the output
+            the new product id is included (automatically, nothing to do here in the plugin)
+        */
+
+        /*
+            Provided references:
+
+            $this->Locations contains all locations
+            $this->QuantityUnits contains all quantity units
+            $this->UserSettings contains all user settings
+        */
+
+        /*
+            Useful hints:
+
+            Get a quantity unit by name:
+            $quantityUnit = FindObjectInArrayByPropertyValue($this->QuantityUnits, 'name', 'Piece');
+
+            Get a location by name:
+            $location = FindObjectInArrayByPropertyValue($this->Locations, 'name', 'Fridge');
+        */
+
+        // Provide a name
+        public const PLUGIN_NAME = 'Demo';
+
+        /*
+            This class must implement the protected abstract function ExecuteLookup($barcode),
+            which is called with the barcode that needs to be looked up and must return an
+            associative array of the product model (see the "products" database table for all available properties/columns)
+            or null when nothing was found for the barcode:
+            [
+                // Required properties:
+                'name' => '',
+                'location_id' => 1, // A valid id of a location object, check against $this->Locations
+                'qu_id_purchase' => 1, // A valid id of a quantity unit object, check against $this->QuantityUnits
+                'qu_id_stock' => 1, // A valid id of a quantity unit object, check against $this->QuantityUnits
+
+                // Required virtual properties (not part of the product object, will be automatically handled as needed):
+                '__qu_factor_purchase_to_stock' => 1, // Normally 1 when quantity unit stock and purchase is the same
+                '__barcode' => $barcode // The barcode of the product, maybe just pass through $barcode or manipulate it if necessary
+
+                // Optional virtual properties (not part of the product object, will be automatically handled as needed):
+                '__image_url' => '' // When provided, the corresponding image will be downloaded and set as the product picture
+            ]
+        */
+        protected function ExecuteLookup($barcode)
+        {
+            if ($barcode === 'nothing')
+            {
+                // Demonstration when nothing is found
+                return null;
+            }
+            elseif ($barcode === 'error')
+            {
+                // Demonstration when an error occurred
+                throw new \Exception('This is the error message from the plugin...');
+            }
+            else
+            {
+                // Take the preset user setting or otherwise simply the first existing location
+                $locationId = $this->Locations[0]->id;
+                if ($this->UserSettings['product_presets_location_id'] != -1)
+                {
+                    $locationId = $this->UserSettings['product_presets_location_id'];
+                }
+
+                // Take the preset user setting or otherwise simply the first existing quantity unit
+                $quId = $this->QuantityUnits[0]->id;
+                if ($this->UserSettings['product_presets_qu_id'] != -1)
+                {
+                    $quId = $this->UserSettings['product_presets_qu_id'];
+                }
+
+                return [
+                    'name' => 'LookedUpProduct_' . RandomString(5),
+                    'location_id' => $locationId,
+                    'qu_id_purchase' => $quId,
+                    'qu_id_stock' => $quId,
+                    '__qu_factor_purchase_to_stock' => 1,
+                    '__barcode' => $barcode
+                ];
+            }
+        }
+    }
+    ```
+  </Step>
+  <Step title="Activate the plugin">
+    Set `STOCK_BARCODE_LOOKUP_PLUGIN` to the filename of your plugin (without `.php`) in `data/config.php`:
+
+    ```php data/config.php
+    Setting('STOCK_BARCODE_LOOKUP_PLUGIN', 'MyBarcodeLookupPlugin');
+    ```
+  </Step>
+  <Step title="Test the lookup">
+    You can test your plugin directly via the API without going through the UI:
+
+    ```
+    GET /api/stock/barcodes/external-lookup/{barcode}
+    ```
+
+    Add `?add=true` to automatically add the product to the database on a successful lookup:
+
+    ```
+    GET /api/stock/barcodes/external-lookup/5000169013519?add=true
+    ```
+
+    You can also test the full workflow from the UI by entering an unknown barcode in any product field.
+  </Step>
+</Steps>
+
+## Return value reference
+
+Your `ExecuteLookup` method must return an associative array. Grocy validates the output before using it — missing required properties or invalid entity IDs throw an exception.
+
+### Required properties
+
+| Property | Type | Description |
+|---|---|---|
+| `name` | string | Product name |
+| `location_id` | int | A valid ID from `$this->Locations` |
+| `qu_id_purchase` | int | A valid quantity unit ID from `$this->QuantityUnits` |
+| `qu_id_stock` | int | A valid quantity unit ID from `$this->QuantityUnits` |
+| `__qu_factor_purchase_to_stock` | numeric | Conversion factor between purchase and stock units; use `1` when they are the same |
+| `__barcode` | string | The barcode string — typically the same value passed to `ExecuteLookup` |
+
+### Optional properties
+
+| Property | Type | Description |
+|---|---|---|
+| `__image_url` | string | URL of a product image. Grocy downloads the image and sets it as the product picture automatically. |
+
+### Helper function
+
+Use `FindObjectInArrayByPropertyValue()` to look up a location or quantity unit by name:
+
+```php
+// Find the quantity unit named "Piece"
+$quantityUnit = FindObjectInArrayByPropertyValue($this->QuantityUnits, 'name', 'Piece');
+
+// Find the location named "Fridge"
+$location = FindObjectInArrayByPropertyValue($this->Locations, 'name', 'Fridge');
+```
+
+### Handling missing results and errors
+
+Return `null` when the barcode is not found in your source. Throw an `\Exception` with a descriptive message when a network or API error occurs — Grocy will display that message to the user.
+
+```php
+// Nothing found
+return null;
+
+// Error (message shown to the user)
+throw new \Exception('Could not connect to the product API.');
+```

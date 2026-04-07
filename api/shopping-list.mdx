@@ -1,0 +1,217 @@
+---
+title: 'Shopping List'
+description: 'Manage shopping lists via the API'
+---
+
+Use the shopping list endpoints to programmatically populate lists based on your stock state or manage individual items. Grocy supports multiple shopping lists — all endpoints default to list ID `1` (the default shopping list) when no `list_id` is provided.
+
+## Authentication
+
+Include your API key in the `GROCY-API-KEY` request header.
+
+```bash
+GROCY-API-KEY: your-api-key-here
+```
+
+---
+
+## Populate from stock state
+
+### POST /api/stock/shoppinglist/add-missing-products
+
+Adds all products that are below their defined minimum stock amount to a shopping list. The quantity added is the difference between the current stock and the minimum stock amount.
+
+#### Request body
+
+<ParamField body="list_id" type="integer">
+  The shopping list to add products to. When omitted, the default shopping list (ID `1`) is used.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/shoppinglist/add-missing-products \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"list_id": 1}'
+```
+
+Returns `204 No Content` on success.
+
+---
+
+### POST /api/stock/shoppinglist/add-overdue-products
+
+Adds all products that are overdue (past their best-before date but not expired) to a shopping list.
+
+#### Request body
+
+<ParamField body="list_id" type="integer">
+  The shopping list to add products to. When omitted, the default shopping list (ID `1`) is used.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/shoppinglist/add-overdue-products \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"list_id": 1}'
+```
+
+Returns `204 No Content` on success.
+
+---
+
+### POST /api/stock/shoppinglist/add-expired-products
+
+Adds all products that have expired to a shopping list.
+
+#### Request body
+
+<ParamField body="list_id" type="integer">
+  The shopping list to add products to. When omitted, the default shopping list (ID `1`) is used.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/shoppinglist/add-expired-products \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"list_id": 1}'
+```
+
+Returns `204 No Content` on success.
+
+---
+
+## Clear a shopping list
+
+### POST /api/stock/shoppinglist/clear
+
+Removes all items from a shopping list. You can optionally remove only items that have been marked as done.
+
+#### Request body
+
+<ParamField body="list_id" type="integer">
+  The ID of the shopping list to clear. When omitted, the default shopping list (ID `1`) is used.
+</ParamField>
+
+<ParamField body="done_only" type="boolean" default="false">
+  When `true`, only items that are marked as done are removed. When `false` (the default), all items are removed.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/shoppinglist/clear \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"list_id": 1, "done_only": false}'
+```
+
+Returns `204 No Content` on success.
+
+---
+
+## Manage individual items
+
+### POST /api/stock/shoppinglist/add-product
+
+Adds a specific product to a shopping list. If the product is already on the list, the given amount is added to the existing item's amount rather than creating a duplicate entry.
+
+#### Request body
+
+<ParamField body="product_id" type="integer" required>
+  The ID of the product to add to the shopping list.
+</ParamField>
+
+<ParamField body="product_amount" type="number">
+  The amount to add. When omitted, `1` is used.
+</ParamField>
+
+<ParamField body="list_id" type="integer">
+  The shopping list to add the product to. When omitted, the default shopping list (ID `1`) is used.
+</ParamField>
+
+<ParamField body="qu_id" type="integer">
+  The quantity unit ID to display. When omitted, the product's stock quantity unit is used. Note that the amount must always be in the product's stock quantity unit regardless of this setting.
+</ParamField>
+
+<ParamField body="note" type="string">
+  An optional note to attach to the shopping list item.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/shoppinglist/add-product \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "product_id": 42,
+    "product_amount": 3,
+    "list_id": 1,
+    "note": "Buy organic if available"
+  }'
+```
+
+Returns `204 No Content` on success.
+
+---
+
+### POST /api/stock/shoppinglist/remove-product
+
+Removes a specific product from a shopping list. If the resulting amount after removal would be zero or negative, the item is removed entirely. Otherwise, the given amount reduces the existing item's amount.
+
+#### Request body
+
+<ParamField body="product_id" type="integer" required>
+  The ID of the product to remove from the shopping list.
+</ParamField>
+
+<ParamField body="product_amount" type="number">
+  The amount to remove. When omitted, `1` is used.
+</ParamField>
+
+<ParamField body="list_id" type="integer">
+  The shopping list to remove the product from. When omitted, the default shopping list (ID `1`) is used.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/shoppinglist/remove-product \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "product_id": 42,
+    "product_amount": 1,
+    "list_id": 1
+  }'
+```
+
+Returns `204 No Content` on success.
+
+---
+
+## Generic entity access
+
+You can read and write shopping list items directly using the generic entity API. This gives you full CRUD access, filtering, sorting, and pagination.
+
+### List all shopping list items
+
+```bash
+curl -X GET "https://your-grocy-instance/api/objects/shopping_list" \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+You can filter, sort, and paginate using the standard query parameters:
+
+```bash
+# Get items for list ID 2, ordered by product ID
+curl -X GET "https://your-grocy-instance/api/objects/shopping_list?query[]=shopping_list_id=2&order=product_id:asc" \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+### Shopping list item fields
+
+<ResponseField name="id" type="integer">The item ID.</ResponseField>
+<ResponseField name="shopping_list_id" type="integer">The ID of the shopping list this item belongs to.</ResponseField>
+<ResponseField name="product_id" type="integer">The product ID (may be null for free-text items).</ResponseField>
+<ResponseField name="note" type="string">A note on the item.</ResponseField>
+<ResponseField name="amount" type="number">The manually entered amount for this item.</ResponseField>
+<ResponseField name="row_created_timestamp" type="string (date-time)">When this item was added to the list.</ResponseField>
+
+<Note>
+  Use `GET /api/objects/shopping_lists` to retrieve all shopping list definitions and their IDs.
+</Note>

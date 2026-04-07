@@ -1,0 +1,224 @@
+---
+title: 'Recipes'
+description: 'Manage recipes and check ingredient fulfillment via the API'
+---
+
+Use the recipes endpoints to check whether you have enough ingredients in stock to prepare a recipe, consume ingredients when you cook, add missing ingredients to your shopping list, copy recipes, and print recipe labels.
+
+## Authentication
+
+Include your API key in the `GROCY-API-KEY` request header.
+
+```bash
+GROCY-API-KEY: your-api-key-here
+```
+
+---
+
+## Fulfillment
+
+### GET /api/recipes/fulfillment
+
+Returns stock fulfillment information for all recipes. Use this to quickly see which recipes you can make right now based on your current inventory.
+
+<ParamField query="query[]" type="string[]">
+  Filter conditions in the form `<field><operator><value>`. Supported operators: `=`, `!=`, `~`, `!~`, `<`, `>`, `<=`, `>=`, `§`.
+</ParamField>
+
+<ParamField query="order" type="string">
+  Field to sort by with optional `:asc` or `:desc` suffix (e.g., `missing_products_count:asc`).
+</ParamField>
+
+<ParamField query="limit" type="integer">
+  Maximum number of results to return.
+</ParamField>
+
+<ParamField query="offset" type="integer">
+  Number of results to skip.
+</ParamField>
+
+```bash
+curl -X GET https://your-grocy-instance/api/recipes/fulfillment \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+#### Response fields
+
+<ResponseField name="recipe_id" type="integer">
+  The recipe ID.
+</ResponseField>
+
+<ResponseField name="need_fulfilled" type="boolean">
+  `true` when all ingredients are currently in stock in sufficient quantities.
+</ResponseField>
+
+<ResponseField name="need_fulfilled_with_shopping_list" type="boolean">
+  `true` when the need is fulfilled once the items currently on the shopping list are added to stock.
+</ResponseField>
+
+<ResponseField name="missing_products_count" type="integer">
+  The number of ingredients that are not sufficiently stocked.
+</ResponseField>
+
+<ResponseField name="costs" type="number">
+  The estimated total cost based on current stock prices.
+</ResponseField>
+
+```json
+[
+  {
+    "recipe_id": 1,
+    "need_fulfilled": false,
+    "need_fulfilled_with_shopping_list": true,
+    "missing_products_count": 2,
+    "costs": 17.74
+  }
+]
+```
+
+---
+
+### GET /api/recipes/\{recipeId\}/fulfillment
+
+Returns stock fulfillment information for a single recipe. Use this to check whether you can make a specific dish and to find out exactly which ingredients are missing.
+
+<ParamField path="recipeId" type="string" required>
+  A valid recipe ID.
+</ParamField>
+
+```bash
+curl -X GET https://your-grocy-instance/api/recipes/5/fulfillment \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+Returns a single `RecipeFulfillmentResponse` object with the same fields as the list endpoint above.
+
+```json
+{
+  "recipe_id": 5,
+  "need_fulfilled": true,
+  "need_fulfilled_with_shopping_list": true,
+  "missing_products_count": 0,
+  "costs": 8.50
+}
+```
+
+---
+
+## Consume recipe
+
+### POST /api/recipes/\{recipeId\}/consume
+
+Consumes all in-stock ingredients for the given recipe in the amounts required by the recipe. For ingredients that are only partially in stock, the available amount is consumed and the remainder is skipped.
+
+<ParamField path="recipeId" type="string" required>
+  A valid recipe ID.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/recipes/5/consume \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+Returns `204 No Content` on success.
+
+<Note>
+  Grocy will reject this request with a `400` error if the recipe's fulfillment need is not met (i.e., required ingredients are not sufficiently in stock). Check fulfillment before calling this endpoint.
+</Note>
+
+---
+
+## Add missing ingredients to shopping list
+
+### POST /api/recipes/\{recipeId\}/add-not-fulfilled-products-to-shoppinglist
+
+Adds all ingredients that are not sufficiently in stock for the given recipe to the default shopping list. You can optionally exclude specific products from being added.
+
+<ParamField path="recipeId" type="string" required>
+  A valid recipe ID.
+</ParamField>
+
+#### Request body
+
+<ParamField body="excludedProductIds" type="integer[]">
+  An array of product IDs to exclude from being added to the shopping list. Useful when you plan to substitute an ingredient or already have it covered.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/recipes/5/add-not-fulfilled-products-to-shoppinglist \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "excludedProductIds": [12, 34]
+  }'
+```
+
+Returns `204 No Content` on success.
+
+---
+
+## Copy recipe
+
+### POST /api/recipes/\{recipeId\}/copy
+
+Creates a copy of the given recipe, including all its positions (ingredients). The copy is given an auto-generated name based on the original.
+
+<ParamField path="recipeId" type="integer" required>
+  The ID of the recipe to copy.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/recipes/5/copy \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+#### Response fields
+
+<ResponseField name="created_object_id" type="integer">
+  The ID of the newly created recipe copy.
+</ResponseField>
+
+```json
+{
+  "created_object_id": 12
+}
+```
+
+---
+
+## Print recipe label
+
+### GET /api/recipes/\{recipeId\}/printlabel
+
+Prints the Grocycode label for the given recipe on the configured label printer. This endpoint triggers a webhook to your configured label printing service.
+
+<ParamField path="recipeId" type="integer" required>
+  A valid recipe ID.
+</ParamField>
+
+```bash
+curl -X GET https://your-grocy-instance/api/recipes/5/printlabel \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+Returns `200` with webhook response data on success, or `400` if the recipe does not exist or the webhook fails.
+
+---
+
+## Generic entity access
+
+You can read and write recipe data directly using the generic entity API. This gives you full CRUD access to recipes and recipe positions.
+
+```bash
+# List all recipes
+curl -X GET "https://your-grocy-instance/api/objects/recipes" \
+  -H 'GROCY-API-KEY: your-api-key-here'
+
+# Get positions (ingredients) for a recipe
+curl -X GET "https://your-grocy-instance/api/objects/recipes_pos?query[]=recipe_id=5" \
+  -H 'GROCY-API-KEY: your-api-key-here'
+
+# Get resolved recipe positions (with sub-recipe ingredients expanded)
+curl -X GET "https://your-grocy-instance/api/objects/recipes_pos_resolved?query[]=recipe_id=5" \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```

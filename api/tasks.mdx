@@ -1,0 +1,175 @@
+---
+title: "Tasks"
+description: "Manage one-off tasks via the API"
+---
+
+Grocy's tasks API lets you retrieve open tasks and mark them as completed or revert their completion. Unlike chores, tasks are one-off — they don't repeat on a schedule. Authentication requires an API key sent in the `GROCY-API-KEY` header.
+
+## List open tasks
+
+Returns all tasks that have not been completed yet.
+
+```http
+GET /api/tasks
+```
+
+**Query parameters**
+
+<ParamField query="query[]" type="string[]">
+  Filter conditions in the form `<field><operator><value>`. Supported operators: `=`, `!=`, `~` (LIKE), `!~` (not LIKE), `<`, `>`, `<=`, `>=`, `§` (regex). Example: `query[]=due_date<2024-12-31`.
+</ParamField>
+
+<ParamField query="order" type="string">
+  Field name to sort by. Append `:asc` or `:desc` to control direction, e.g. `due_date:asc`.
+</ParamField>
+
+<ParamField query="limit" type="integer">
+  Maximum number of objects to return.
+</ParamField>
+
+<ParamField query="offset" type="integer">
+  Number of objects to skip (for pagination).
+</ParamField>
+
+**Response**
+
+Returns an array of `CurrentTaskResponse` objects.
+
+<ResponseField name="id" type="integer">
+  The task's unique identifier.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  The name of the task.
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Optional description of the task.
+</ResponseField>
+
+<ResponseField name="due_date" type="string (date-time)">
+  When the task is due.
+</ResponseField>
+
+<ResponseField name="done" type="integer">
+  `1` if completed, `0` if not. This endpoint only returns tasks where `done` is `0`.
+</ResponseField>
+
+<ResponseField name="done_timestamp" type="string (date-time)">
+  When the task was completed. `null` for incomplete tasks.
+</ResponseField>
+
+<ResponseField name="category_id" type="integer">
+  ID of the task category, if assigned.
+</ResponseField>
+
+<ResponseField name="assigned_to_user_id" type="integer">
+  ID of the user this task is assigned to, if any.
+</ResponseField>
+
+<ResponseField name="assigned_to_user" type="object">
+  Resolved user object (id, username, display_name) for the assigned user.
+</ResponseField>
+
+<ResponseField name="category" type="object">
+  Resolved category object (id, name, description) if a category is set.
+</ResponseField>
+
+<ResponseField name="row_created_timestamp" type="string (date-time)">
+  When the task was created.
+</ResponseField>
+
+```bash
+curl -X GET "https://your-grocy-instance/api/tasks" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Complete a task
+
+Marks the given task as done.
+
+```http
+POST /api/tasks/{taskId}/complete
+```
+
+<ParamField path="taskId" type="integer" required>
+  A valid task ID.
+</ParamField>
+
+**Request body**
+
+<ParamField body="done_time" type="string (date-time)">
+  The time the task was completed. Defaults to the current server time when omitted.
+</ParamField>
+
+Returns `204 No Content` on success.
+
+```bash
+curl -X POST "https://your-grocy-instance/api/tasks/3/complete" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"done_time": "2024-03-15 14:00:00"}'
+```
+
+---
+
+## Undo task completion
+
+Marks a completed task as not done, returning it to the open tasks list.
+
+```http
+POST /api/tasks/{taskId}/undo
+```
+
+<ParamField path="taskId" type="integer" required>
+  A valid task ID.
+</ParamField>
+
+Returns `204 No Content` on success.
+
+```bash
+curl -X POST "https://your-grocy-instance/api/tasks/3/undo" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Accessing task data via the generic entity API
+
+The tasks API only returns open (incomplete) tasks. To access all tasks — including completed ones — or to create, update, or delete tasks, use the generic entity endpoint.
+
+**List all tasks (including completed)**
+
+```bash
+curl -X GET "https://your-grocy-instance/api/objects/tasks" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+**Create a new task**
+
+```bash
+curl -X POST "https://your-grocy-instance/api/objects/tasks" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Replace smoke detector batteries",
+    "description": "Check all units on all floors",
+    "due_date": "2024-04-01 00:00:00",
+    "category_id": 2
+  }'
+```
+
+**Update a task**
+
+```bash
+curl -X PUT "https://your-grocy-instance/api/objects/tasks/3" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"due_date": "2024-05-01 00:00:00"}'
+```
+
+You can also access task categories via `GET /api/objects/task_categories`.
+
+See [Generic Entities](/api/generic-entities) for full documentation on filtering, pagination, and CRUD operations.

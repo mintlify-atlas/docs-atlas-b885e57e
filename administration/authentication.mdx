@@ -1,0 +1,108 @@
+---
+title: "Authentication"
+description: "Configure how users log in to Grocy"
+---
+
+Grocy supports several authentication modes. You configure the active mode in `data/config.php` by setting `AUTH_CLASS` and related options.
+
+## Default authentication
+
+Out of the box, Grocy uses username and password login with session cookies.
+
+<Warning>
+  The default credentials are username `admin` and password `admin`. Change the password immediately after your first login — open the user menu in the top-right corner and select **Edit user**.
+</Warning>
+
+When a user visits any protected page without an active session, Grocy redirects them to `/login`. After a successful login, a session cookie is set. Users can check **Stay logged in** to keep the session persistent across browser restarts.
+
+The login form also accepts a `password_base64` POST field (Base64-encoded password) as an alternative to `password`. This is useful for automated clients that cannot send plain-text passwords.
+
+## Disabling authentication
+
+If you run Grocy for yourself on a trusted network, you can disable the login screen entirely:
+
+```php data/config.php
+Setting('DISABLE_AUTH', true);
+```
+
+When `DISABLE_AUTH` is `true`, Grocy skips the login page and uses the first existing user in the database for all requests. This applies to both the UI and the API.
+
+<Note>
+  Only use this on a private network or behind a VPN. Anyone who can reach your Grocy URL will have full access.
+</Note>
+
+## Demo and development mode
+
+Setting `MODE` to `dev`, `demo`, or `prerelease` also disables authentication and generates demo data:
+
+```php data/config.php
+Setting('MODE', 'demo');
+```
+
+To skip demo data generation, append `?nodemodata` to any URL, for example `https://grocy.example.com/?nodemodata`.
+
+<Info>
+  The public demo at [demo.grocy.info](https://demo.grocy.info) runs in `demo` mode.
+</Info>
+
+## Reverse proxy authentication
+
+If you use a reverse proxy (Authelia, Authentik, nginx auth_request, etc.) to handle authentication before requests reach Grocy, you can delegate login entirely to the proxy:
+
+```php data/config.php
+Setting('AUTH_CLASS', 'Grocy\Middleware\ReverseProxyAuthMiddleware');
+Setting('REVERSE_PROXY_AUTH_HEADER', 'REMOTE_USER'); // HTTP header your proxy sets
+Setting('REVERSE_PROXY_AUTH_USE_ENV', false);         // true if passed as an env variable
+```
+
+Grocy reads the header named by `REVERSE_PROXY_AUTH_HEADER` and treats its value as the authenticated username. If no Grocy user exists with that username, Grocy creates one automatically on first login.
+
+If your proxy passes the username as a server environment variable rather than an HTTP header, set `REVERSE_PROXY_AUTH_USE_ENV` to `true`. Grocy will read the value from `$_SERVER` instead.
+
+<Warning>
+  Make sure your proxy always sets the auth header and that Grocy is not directly reachable without going through the proxy. If the header is missing or empty, Grocy throws an error.
+</Warning>
+
+API key authentication still works alongside reverse proxy auth — requests that include a valid API key are authenticated by the key regardless of the proxy header.
+
+## LDAP authentication
+
+To authenticate users against an LDAP directory (Active Directory, OpenLDAP, GLAuth, etc.):
+
+```php data/config.php
+Setting('AUTH_CLASS', 'Grocy\Middleware\LdapAuthMiddleware');
+
+Setting('LDAP_ADDRESS', 'ldap://ldap.example.com');
+Setting('LDAP_BASE_DN', 'DC=example,DC=com');
+Setting('LDAP_BIND_DN', 'CN=grocy_service,OU=service_accounts,DC=example,DC=com');
+Setting('LDAP_BIND_PW', 'your-service-account-password');
+Setting('LDAP_USER_FILTER', '(OU=grocy_users)');
+Setting('LDAP_UID_ATTR', 'sAMAccountName'); // Windows AD: sAMAccountName, OpenLDAP: uid, GLAuth: cn
+```
+
+How LDAP login works:
+
+<Steps>
+  <Step title="Bind with service account">
+    Grocy connects to `LDAP_ADDRESS` and binds using `LDAP_BIND_DN` and `LDAP_BIND_PW` to search the directory.
+  </Step>
+  <Step title="Find the user">
+    Grocy searches under `LDAP_BASE_DN` using the filter `(&(<LDAP_UID_ATTR>=<username>)<LDAP_USER_FILTER>)`.
+  </Step>
+  <Step title="Validate the password">
+    Grocy re-binds using the found user's distinguished name and the submitted password.
+  </Step>
+  <Step title="Create or reuse the Grocy user">
+    If authentication succeeds and no local Grocy user exists with that username, Grocy creates one using the first name and last name from the LDAP record.
+  </Step>
+</Steps>
+
+<Note>
+  LDAP auth uses session cookies the same way as default auth, so users go through the normal `/login` form. The difference is that credentials are validated against LDAP instead of Grocy's own database.
+</Note>
+
+## API key authentication
+
+Every authentication mode (except `DISABLE_AUTH`) also accepts API keys for programmatic access. You can manage API keys at `/manageapikeys`.
+
+See [API authentication](/api/authentication) for full details on using API keys with the REST API.

@@ -1,0 +1,203 @@
+---
+title: 'System'
+description: 'System information and configuration endpoints'
+---
+
+Use the system endpoints to retrieve version information, server time, database change timestamps, and configuration values. These endpoints are useful for health checks, polling for updates, and building dynamic clients that adapt to your Grocy instance's configuration.
+
+## Authentication
+
+All API requests require a `GROCY-API-KEY` header (or the same value as a query parameter). You can manage API keys at `/manageapikeys` in your Grocy instance.
+
+```bash
+GROCY-API-KEY: your-api-key-here
+```
+
+---
+
+## GET /api/system/info
+
+Returns version information about the installed Grocy instance, the PHP runtime, and the SQLite database engine.
+
+```bash
+curl -X GET https://your-grocy-instance/api/system/info \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+### Response fields
+
+<ResponseField name="grocy_version" type="object">
+  Information about the installed Grocy version.
+  <Expandable title="properties">
+    <ResponseField name="Version" type="string">
+      The Grocy version string (e.g., `4.0.0`).
+    </ResponseField>
+    <ResponseField name="ReleaseDate" type="string (date)">
+      The release date of this version.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="php_version" type="string">
+  The PHP version string of the server runtime.
+</ResponseField>
+
+<ResponseField name="sqlite_version" type="string">
+  The SQLite version used by the database engine.
+</ResponseField>
+
+```json
+{
+  "grocy_version": {
+    "Version": "4.0.0",
+    "ReleaseDate": "2023-10-01"
+  },
+  "php_version": "8.2.0",
+  "sqlite_version": "3.41.2"
+}
+```
+
+---
+
+## GET /api/system/time
+
+Returns the current server time in multiple formats along with timezone and offset information.
+
+<ParamField query="offset" type="integer">
+  Offset in seconds to apply to the returned time. Can be positive or negative. Useful for adjusting to a client's local time.
+</ParamField>
+
+```bash
+curl -X GET "https://your-grocy-instance/api/system/time?offset=3600" \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+### Response fields
+
+<ResponseField name="timezone" type="string">
+  The server timezone identifier (e.g., `Europe/Berlin`).
+</ResponseField>
+
+<ResponseField name="time_local" type="string (date-time)">
+  The current local time in `YYYY-MM-DD HH:MM:SS` format.
+</ResponseField>
+
+<ResponseField name="time_local_sqlite3" type="string (date-time)">
+  The current local time formatted for use in SQLite3 queries.
+</ResponseField>
+
+<ResponseField name="time_utc" type="string (date-time)">
+  The current time in UTC.
+</ResponseField>
+
+<ResponseField name="timestamp" type="integer">
+  The current Unix timestamp.
+</ResponseField>
+
+<ResponseField name="offset" type="integer">
+  The offset (in seconds) that was applied to the returned time.
+</ResponseField>
+
+```json
+{
+  "timezone": "Europe/Berlin",
+  "time_local": "2024-03-15 14:30:00",
+  "time_local_sqlite3": "2024-03-15 14:30:00",
+  "time_utc": "2024-03-15 13:30:00",
+  "timestamp": 1710508200,
+  "offset": 0
+}
+```
+
+---
+
+## GET /api/system/db-changed-time
+
+Returns the timestamp of the last change to the Grocy database. Use this endpoint to implement efficient polling — only re-fetch data when the database has changed since your last request.
+
+```bash
+curl -X GET https://your-grocy-instance/api/system/db-changed-time \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+### Response fields
+
+<ResponseField name="changed_time" type="string (date-time)">
+  The datetime when the database was last modified.
+</ResponseField>
+
+```json
+{
+  "changed_time": "2024-03-15 14:28:43"
+}
+```
+
+<Note>
+  Poll this endpoint at a regular interval and compare it to a locally stored timestamp. Only reload stock, shopping list, or other data when `changed_time` is newer than your last fetch.
+</Note>
+
+---
+
+## GET /api/system/config
+
+Returns all Grocy configuration settings as key-value pairs. The response reflects the current state of your instance's configuration, including feature flags, currency, and default values.
+
+```bash
+curl -X GET https://your-grocy-instance/api/system/config \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+### Response
+
+Returns a flat JSON object where each key is a configuration setting name and the value is the current setting value.
+
+```json
+{
+  "CURRENCY": "USD",
+  "CULTURE": "en",
+  "BASE_URL": "https://your-grocy-instance",
+  "DEFAULT_LOCALE": "en",
+  "FEATURE_FLAG_STOCK": "1",
+  "FEATURE_FLAG_SHOPPINGLIST": "1",
+  "FEATURE_FLAG_RECIPES": "1"
+}
+```
+
+---
+
+## GET /api/system/localization-strings
+
+Returns all localization strings for the language configured by the currently authenticated user. Use this to build multilingual clients or to display user-facing strings consistent with what Grocy shows in its UI.
+
+```bash
+curl -X GET https://your-grocy-instance/api/system/localization-strings \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+### Response
+
+Returns a gettext-compatible JSON object where keys are the original strings and values are the translated strings for the user's configured language.
+
+```json
+{
+  "Amount": "Amount",
+  "Product": "Product",
+  "Best before date": "Best before date"
+}
+```
+
+---
+
+## GET /api/openapi/specification
+
+Downloads the full OpenAPI 3.1 specification for the Grocy REST API. You can use this to generate client SDKs or import the spec into API tooling such as Postman or Insomnia.
+
+```bash
+curl -X GET https://your-grocy-instance/api/openapi/specification \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -o grocy-openapi.json
+```
+
+### Response
+
+Returns the raw OpenAPI specification as a JSON document.

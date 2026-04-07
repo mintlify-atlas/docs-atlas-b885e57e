@@ -1,0 +1,103 @@
+---
+title: 'Shopping list'
+description: 'Build smart shopping lists that sync directly with your stock'
+keywords: ['shopping list', 'grocery list', 'stock', 'purchase', 'shopping']
+---
+
+## Overview
+
+The shopping list (`/shoppinglist`) is where you plan what to buy. You can add items manually, have Grocy populate them automatically from your stock levels, and then book everything back to stock in one step when you return from the shop.
+
+The shopping list page shows:
+
+- All items on the current list with product name, amount, and quantity unit
+- A badge indicating how many items are on the list
+- Options to filter, print, and manage the list
+
+## Adding items
+
+You can add items to the shopping list in several ways:
+
+<AccordionGroup>
+  <Accordion title="Add manually">
+    Click **Add item** on the shopping list page. Select the product, enter the amount, and choose the quantity unit. You can also add a note to a specific list item.
+  </Accordion>
+  <Accordion title="Auto-add from stock">
+    Enable **Auto-add below min stock amount** in your user settings. When this is on, any product that drops below its configured minimum stock amount is automatically added to the shopping list you specify. Grocy checks this each time you view or refresh the list.
+  </Accordion>
+  <Accordion title="Add missing products via the overview">
+    On the stock overview, use the **Add missing products to shopping list** action. This adds all products currently below their minimum stock amount in one step.
+  </Accordion>
+  <Accordion title="Add overdue or expired products">
+    Use the API endpoints `POST /api/stock/shoppinglist/add-overdue-products` or `POST /api/stock/shoppinglist/add-expired-products` to add products with overdue or expired stock.
+  </Accordion>
+</AccordionGroup>
+
+## Shopping list to stock workflow
+
+When you get home from shopping, use the **Add to stock** (shopping-list-to-stock) workflow to book everything on the list into your stock at once.
+
+<Steps>
+  <Step title="Open the shopping list">
+    Navigate to `/shoppinglist`. Tick off items as you add them to your cart, or use the workflow on return.
+  </Step>
+  <Step title="Start the booking workflow">
+    Click **Add to stock** on the shopping list page. Grocy presents each list item one by one so you can confirm the amount, best-before date, price, and location.
+  </Step>
+  <Step title="Enter details for each item">
+    For each item, confirm or adjust the amount and best-before date. If the product has a default best-before days setting, the date is pre-filled automatically.
+  </Step>
+  <Step title="Submit each item">
+    Click **Purchase** for each item. Grocy adds it to stock and moves to the next item on the list.
+  </Step>
+  <Step title="List is cleared automatically">
+    Once all items are booked, the shopping list is cleared.
+  </Step>
+</Steps>
+
+<Tip>
+  Enable **Auto-submit when prefilled** in your user settings. When this is on, items with a default best-before days set are booked automatically without requiring a confirmation click — speeding up the workflow considerably for well-configured products.
+</Tip>
+
+## Multiple shopping lists
+
+If you shop at different stores or want separate lists (e.g. hardware store vs. grocery store), you can create additional shopping lists. Each list is independent and can be managed separately.
+
+To create a new list, navigate to the shopping list settings or use the list dropdown on the shopping list page and select **Manage lists**.
+
+<Note>
+  Multiple shopping lists require `FEATURE_FLAG_SHOPPINGLIST_MULTIPLE_LISTS` to be enabled (default: `true`).
+</Note>
+
+## Shopping locations
+
+Shopping locations are the stores where you buy products. You can manage them at `/shoppinglocations`. Associating a shopping location with a product lets Grocy pre-fill the store when you purchase that product, and helps track where you've been buying things and at what price.
+
+## Printing the shopping list
+
+You can print the shopping list directly from the browser. The print options available are:
+
+| Option | Values | Description |
+|---|---|---|
+| **Layout type** | `table` or `list` | Table shows a structured grid; list is a simpler bullet-style layout |
+| **Group by product group** | On / Off | Groups items by their product group for easier in-store navigation |
+| **Show header** | On / Off | Adds a header with the list name and date to the printout |
+
+Your preferred defaults for these options can be set in user settings under **Shopping list**.
+
+## Calendar on the shopping list page
+
+Enable **Show calendar on shopping list page** in your user settings to display a small month-view calendar on the shopping list page. This helps you plan purchases around upcoming events or expiry dates visible in the calendar.
+
+## User settings reference
+
+| Setting | Default | Description |
+|---|---|---|
+| `shopping_list_auto_add_below_min_stock_amount` | `false` | Automatically add products below min stock to the list |
+| `shopping_list_auto_add_below_min_stock_amount_list_id` | `1` | Which list to use for auto-adds |
+| `shopping_list_to_stock_workflow_auto_submit_when_prefilled` | `false` | Skip confirmation for items with a default best-before date |
+| `shopping_list_show_calendar` | `false` | Show a mini calendar on the shopping list page |
+| `shopping_list_round_up` | `false` | Round up all amounts to the nearest whole number |
+| `shopping_list_print_layout_type` | `table` | Default print layout |
+| `shopping_list_print_group_by_product_group` | `true` | Default group-by for printing |
+| `shopping_list_print_show_header` | `true` | Default show-header for printing |

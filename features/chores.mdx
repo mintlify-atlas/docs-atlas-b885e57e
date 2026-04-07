@@ -1,0 +1,107 @@
+---
+title: 'Chores'
+description: 'Schedule and track recurring household tasks'
+keywords: ['chores', 'recurring tasks', 'schedule', 'household', 'tracking']
+---
+
+## Overview
+
+Chores are recurring household tasks — cleaning, maintenance, plant watering, or anything else that needs to happen on a regular schedule. The chores overview (`/choresoverview`) shows all your chores with their next due date and highlights which ones are overdue, due today, or coming up soon.
+
+Each chore in the overview shows:
+
+- The chore name
+- When it was last done
+- When it's next due
+- Who it's assigned to (if assignments are configured)
+- Quick action buttons to track execution
+
+<Note>
+  How many days ahead counts as "due soon" is configurable per user via **Chores** → **Due soon days** (default: 5 days).
+</Note>
+
+## Creating a chore
+
+Navigate to **Chores** → **Manage chores** → **Add chore**, or go to `/chore/new`.
+
+| Field | Description |
+|---|---|
+| **Name** | The chore name |
+| **Description** | Optional details or instructions |
+| **Period type** | How the schedule is calculated (see period types below) |
+| **Period interval** | The number of units between executions (e.g. `2` with period type `weekly` = every 2 weeks) |
+| **Period days** | For weekly schedules: which days of the week |
+| **Next estimated execution** | The date/time you expect this chore to next be due |
+| **Track date only** | When enabled, only the date is recorded (not the time) |
+| **Rollover** | When enabled, missed executions are counted individually rather than collapsed |
+| **Consume product on execution** | Optionally deduct a product from stock each time the chore is done (e.g. a cleaning product) |
+
+## Period types
+
+| Period type | Description |
+|---|---|
+| `manually` | No automatic schedule — only shown as due when you manually mark it as due. Cannot be skipped. |
+| `hourly` | Repeats every N hours |
+| `daily` | Repeats every N days |
+| `weekly` | Repeats every N weeks, optionally on specific days |
+| `monthly` | Repeats every N months |
+| `yearly` | Repeats every N years |
+| `adaptive` | The interval adapts based on the average time between past executions |
+
+## Tracking execution
+
+<Steps>
+  <Step title="From the chores overview">
+    Click **Track** next to a chore to record it as done right now. Grocy logs the current time and calculates the next due date based on the period type.
+  </Step>
+  <Step title="Track with a specific date">
+    Use the dropdown on the **Track** button to select **Track with specific date/time**. This is useful when you did the chore earlier but forgot to log it.
+  </Step>
+  <Step title="Skip an execution">
+    Use **Skip** to advance the schedule without recording the chore as done. This is only available for chores that have a schedule (not `manually` type).
+  </Step>
+  <Step title="Undo the last execution">
+    Use **Undo** on the chores overview to reverse the most recent tracking entry for a chore.
+  </Step>
+</Steps>
+
+## Quick tracking page
+
+The quick tracking page (`/choretracking`) is a streamlined interface designed for rapid entry — useful on a wall-mounted tablet or shared device. You select a chore and optionally the user who did it, then submit. There's no navigation overhead.
+
+## Assignments
+
+When `FEATURE_FLAG_CHORES_ASSIGNMENTS` is enabled (default: `true`), you can assign chores to specific users and configure how the next person is picked after each execution.
+
+**Assignment types:**
+
+| Type | Description |
+|---|---|
+| `no-assignment` | No user assignment — anyone can track it |
+| `in-alphabetical-order` | Rotates through assigned users alphabetically |
+| `random` | Picks a random assigned user each time |
+| `who-least-did-first` | Assigns to whichever assigned user has done it the fewest times |
+
+You can also manually override who should do the next execution using the rescheduling option on the chore edit form.
+
+## Chore journal
+
+The chore journal (`/choresjournal`) shows the full history of all tracked executions. By default it shows the last 12 months. You can filter by chore or adjust the time window via the query parameter `?months=N`.
+
+Each journal entry records:
+
+- Which chore was done
+- When it was tracked
+- Who did it
+- Whether it was skipped or undone
+
+## Chore Grocycode
+
+Each chore has a Grocycode barcode accessible at `/chore/{choreId}/grocycode`. Scan it with a barcode reader to quickly navigate to that chore or pre-fill it on the quick tracking page. This is particularly useful for physical labels placed near the thing that needs maintaining.
+
+## User settings reference
+
+| Setting | Default | Description |
+|---|---|---|
+| `chores_due_soon_days` | `5` | Days ahead that counts as "due soon" |
+| `chores_overview_swap_tracking_buttons` | `false` | Swap the order of the "track next schedule" and "track now" buttons |

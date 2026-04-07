@@ -1,0 +1,192 @@
+---
+title: "User Management"
+description: "Create and manage users and their permissions"
+---
+
+Grocy supports multiple users, each with their own credentials, permissions, and personal preferences. User management requires the `USERS_READ` permission to view and `USERS_CREATE` / `USERS_EDIT` to make changes.
+
+## User accounts
+
+Navigate to `/users` to see a list of all users. From there you can create, edit, or delete accounts.
+
+### Creating a user
+
+<Steps>
+  <Step title="Open the users list">
+    Go to **Manage users** from the user menu (top-right corner) or navigate directly to `/users`.
+  </Step>
+  <Step title="Add a new user">
+    Click the **Add** button to open the user form.
+  </Step>
+  <Step title="Fill in the details">
+    Provide a **username**, **first name**, **last name**, and **password**. The username must be unique.
+  </Step>
+  <Step title="Save">
+    Click **Save**. The new user can now log in immediately.
+  </Step>
+</Steps>
+
+### Editing a user
+
+Go to `/user/{userId}` or click the edit icon on the users list. You can change the username, name, password, and profile picture.
+
+- Editing your own account requires the `USERS_EDIT_SELF` permission.
+- Editing another user's account requires the `USERS_EDIT` permission.
+
+### User settings page
+
+Each user has a personal settings page at `/usersettings`. Settings here only apply to the logged-in user and override the site-wide defaults from `data/config.php`. See [User settings](#user-settings) below for what can be configured.
+
+## Permissions
+
+Every user has a set of permissions that control what they can do in Grocy.
+
+### Default permissions for new users
+
+Set the permissions that are automatically assigned when a new user is created:
+
+```php data/config.php
+Setting('DEFAULT_PERMISSIONS', ['ADMIN']);
+```
+
+The value is an array of permission constant names. The default is `['ADMIN']`, which gives new users full administrator access. To create more restricted accounts by default, replace `ADMIN` with a specific list.
+
+### Managing permissions per user
+
+Go to `/user/{userId}/permissions` to view and modify a user's permissions. You need the `ADMIN` permission to do this.
+
+### Available permissions
+
+<AccordionGroup>
+  <Accordion title="Administration">
+    | Permission | What it allows |
+    | --- | --- |
+    | `ADMIN` | Full access to everything, including all permissions below |
+    | `USERS` | Access the users section |
+    | `USERS_CREATE` | Create new users |
+    | `USERS_EDIT` | Edit any user |
+    | `USERS_EDIT_SELF` | Edit your own account |
+    | `USERS_READ` | View the users list |
+    | `MASTER_DATA_EDIT` | Edit master data (locations, quantity units, product groups, etc.) |
+  </Accordion>
+  <Accordion title="Stock">
+    | Permission | What it allows |
+    | --- | --- |
+    | `STOCK` | Access the stock overview |
+    | `STOCK_CONSUME` | Consume stock entries |
+    | `STOCK_EDIT` | Edit stock entries |
+    | `STOCK_INVENTORY` | Perform stock inventory |
+    | `STOCK_OPEN` | Mark a stock entry as opened |
+    | `STOCK_PURCHASE` | Add stock via purchase |
+    | `STOCK_TRANSFER` | Transfer stock between locations |
+  </Accordion>
+  <Accordion title="Shopping list">
+    | Permission | What it allows |
+    | --- | --- |
+    | `SHOPPINGLIST` | Access the shopping list |
+    | `SHOPPINGLIST_ITEMS_ADD` | Add items to a shopping list |
+    | `SHOPPINGLIST_ITEMS_DELETE` | Delete items from a shopping list |
+  </Accordion>
+  <Accordion title="Recipes">
+    | Permission | What it allows |
+    | --- | --- |
+    | `RECIPES` | Access recipes |
+    | `RECIPES_MEALPLAN` | Access the meal plan |
+  </Accordion>
+  <Accordion title="Chores">
+    | Permission | What it allows |
+    | --- | --- |
+    | `CHORES` | Access chores |
+    | `CHORE_TRACK_EXECUTION` | Track a chore as done |
+    | `CHORE_UNDO_EXECUTION` | Undo a tracked chore execution |
+  </Accordion>
+  <Accordion title="Tasks">
+    | Permission | What it allows |
+    | --- | --- |
+    | `TASKS` | Access tasks |
+    | `TASKS_MARK_COMPLETED` | Mark a task as completed |
+    | `TASKS_UNDO_EXECUTION` | Undo a completed task |
+  </Accordion>
+  <Accordion title="Batteries & other">
+    | Permission | What it allows |
+    | --- | --- |
+    | `BATTERIES` | Access battery tracking |
+    | `BATTERIES_TRACK_CHARGE_CYCLE` | Track a battery charge cycle |
+    | `BATTERIES_UNDO_CHARGE_CYCLE` | Undo a tracked charge cycle |
+    | `CALENDAR` | Access the calendar view |
+    | `EQUIPMENT` | Access the equipment section |
+  </Accordion>
+</AccordionGroup>
+
+<Tip>
+  Granting `ADMIN` covers all other permissions. For shared household use, `ADMIN` for every user is the simplest setup.
+</Tip>
+
+## User settings
+
+Each user can customize their experience at `/usersettings`. The settings below correspond to the defaults in `data/config.php` (under `DefaultUserSetting`), which apply to users who have not changed a setting yet.
+
+### Display
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| Night mode | `follow-system` | `on`, `off`, or `follow-system` to match the OS preference |
+| Auto night mode | off | Enable night mode automatically within a time range (e.g. 20:00–07:00) |
+| Show clock in header | off | Display a live clock next to the logo |
+| Keep screen on | off | Prevent the device screen from sleeping while Grocy is open |
+| Auto-reload on database change | off | Reload the page when another client makes a change |
+
+### Stock
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| Due soon threshold | 5 days | Products expiring within this many days are shown as "expiring soon" |
+| Default purchase amount | 0 | Amount pre-filled on the purchase page |
+| Default consume amount | 1 | Amount pre-filled on the consume page |
+| Decimal places (amounts) | 4 | Maximum decimal places for quantity inputs |
+| Decimal places (prices, input) | 2 | Decimal places for price input fields |
+| Decimal places (prices, display) | 2 | Decimal places when showing prices |
+| Product preset: location | none | Default location assigned to new products |
+| Product preset: product group | none | Default product group assigned to new products |
+| Product preset: quantity unit | none | Default quantity unit assigned to new products |
+| Product preset: due days | 0 | Default "best before" days for new products |
+| Show products on shopping list icon | on | Show a shopping-cart icon on the stock overview when a product is on a shopping list |
+
+### Shopping list
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| Auto-submit when pre-filled | off | Skip the confirmation step when booking shopping list items that already have a price and amount |
+| Show calendar | off | Show a month-view calendar on the shopping list page |
+| Round up amounts | off | Display all amounts rounded up to the nearest whole number |
+| Auto-add below min stock | off | Automatically add products to the shopping list when they fall below their minimum stock amount |
+
+### Recipes
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| Group ingredients by product group | off | Group the ingredient list by product group |
+| Show recipe list side by side | on | Display the recipe list and recipe detail side by side |
+| Show ingredient checkbox | off | Show a checkbox next to each ingredient while cooking |
+
+### Chores, tasks, and batteries
+
+Each of these sections has a **due soon threshold** (default: 5 days) that controls how far ahead items appear as "due soon" in the overview.
+
+### Calendar
+
+You can set a custom color for each event type displayed on the calendar view:
+
+| Event type | Default color |
+| --- | --- |
+| Due products | `#007bff` |
+| Tasks | `#28a745` |
+| Chores | `#ffc107` |
+| Battery charge cycles | `#17a2b8` |
+| Meal plan items | `#6c757d` |
+
+## API keys
+
+Each user can create API keys for programmatic access to Grocy. Go to `/manageapikeys` to view existing keys and create new ones, or navigate directly to `/manageapikeys/new` to create a key immediately.
+
+See [API authentication](/api/authentication) for how to use API keys with the REST API.

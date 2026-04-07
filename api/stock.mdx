@@ -1,0 +1,801 @@
+---
+title: 'Stock'
+description: 'Manage your household inventory via the API'
+---
+
+Use the stock endpoints to query your current inventory, add or consume products, transfer items between locations, and manage stock entries. All mutation endpoints (add, consume, transfer, inventory, open) return an array of `StockLogEntry` objects representing the bookings created by the operation.
+
+## Authentication
+
+Include your API key in the `GROCY-API-KEY` request header.
+
+```bash
+GROCY-API-KEY: your-api-key-here
+```
+
+---
+
+## Current stock
+
+### GET /api/stock
+
+Returns all products currently in stock, including the next due date per product.
+
+```bash
+curl -X GET https://your-grocy-instance/api/stock \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+#### Response fields
+
+<ResponseField name="product_id" type="integer">
+  The product's ID.
+</ResponseField>
+
+<ResponseField name="amount" type="number">
+  The current stock amount.
+</ResponseField>
+
+<ResponseField name="amount_aggregated" type="number">
+  The aggregated stock amount including sub-products (when `is_aggregated_amount` is true).
+</ResponseField>
+
+<ResponseField name="amount_opened" type="number">
+  The amount of opened stock entries.
+</ResponseField>
+
+<ResponseField name="best_before_date" type="string (date)">
+  The next due date for this product across all stock entries.
+</ResponseField>
+
+<ResponseField name="is_aggregated_amount" type="boolean">
+  True when the product has sub-products and the aggregated fields are populated.
+</ResponseField>
+
+<ResponseField name="product" type="object">
+  The full product object (without userfields).
+</ResponseField>
+
+---
+
+### GET /api/stock/volatile
+
+Returns products that are expiring soon, overdue, expired, or currently missing (below minimum stock amount).
+
+<ParamField query="due_soon_days" type="integer" default="5">
+  Number of days within which a product is considered to be expiring soon.
+</ParamField>
+
+```bash
+curl -X GET "https://your-grocy-instance/api/stock/volatile?due_soon_days=7" \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+#### Response fields
+
+<ResponseField name="due_products" type="array">
+  Products expiring within `due_soon_days` days. Each item is a `CurrentStockResponse` object.
+</ResponseField>
+
+<ResponseField name="overdue_products" type="array">
+  Products past their best-before date but not yet expired. Each item is a `CurrentStockResponse` object.
+</ResponseField>
+
+<ResponseField name="expired_products" type="array">
+  Products that have expired. Each item is a `CurrentStockResponse` object.
+</ResponseField>
+
+<ResponseField name="missing_products" type="array">
+  Products with stock below their defined minimum amount.
+  <Expandable title="properties">
+    <ResponseField name="id" type="integer">Product ID.</ResponseField>
+    <ResponseField name="name" type="string">Product name.</ResponseField>
+    <ResponseField name="amount_missing" type="number">How much stock is missing relative to the minimum.</ResponseField>
+    <ResponseField name="is_partly_in_stock" type="integer">1 when there is some stock, but less than the minimum.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## Product details
+
+### GET /api/stock/products/\{productId\}
+
+Returns detailed stock information for a specific product including the product definition, quantity units, barcodes, current stock amounts, pricing, and location.
+
+<ParamField path="productId" type="integer" required>
+  A valid product ID.
+</ParamField>
+
+```bash
+curl -X GET https://your-grocy-instance/api/stock/products/42 \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+#### Response fields
+
+<ResponseField name="product" type="object">
+  The full product definition.
+</ResponseField>
+
+<ResponseField name="product_barcodes" type="array">
+  Barcodes associated with this product.
+</ResponseField>
+
+<ResponseField name="quantity_unit_stock" type="object">
+  The quantity unit used for stock.
+</ResponseField>
+
+<ResponseField name="default_quantity_unit_purchase" type="object">
+  The default quantity unit used for purchasing.
+</ResponseField>
+
+<ResponseField name="stock_amount" type="number">
+  Current total stock amount.
+</ResponseField>
+
+<ResponseField name="stock_amount_opened" type="number">
+  Total amount of opened stock entries.
+</ResponseField>
+
+<ResponseField name="next_due_date" type="string (date)">
+  The soonest best-before date among all current stock entries.
+</ResponseField>
+
+<ResponseField name="last_price" type="number">
+  The price paid on the most recent purchase.
+</ResponseField>
+
+<ResponseField name="avg_price" type="number">
+  The average price across all current stock entries.
+</ResponseField>
+
+<ResponseField name="current_price" type="number">
+  The price of the stock entry that will be consumed next.
+</ResponseField>
+
+<ResponseField name="location" type="object">
+  The default storage location for this product.
+</ResponseField>
+
+<ResponseField name="average_shelf_life_days" type="number">
+  Estimated average shelf life in days based on historical data.
+</ResponseField>
+
+<ResponseField name="spoil_rate_percent" type="number">
+  Historical percentage of stock that was marked as spoiled.
+</ResponseField>
+
+---
+
+### GET /api/stock/products/\{productId\}/entries
+
+Returns all individual stock entries for a product, ordered by next use (opened first, then first-due, then first-in first-out).
+
+<ParamField path="productId" type="integer" required>
+  A valid product ID.
+</ParamField>
+
+<ParamField query="include_sub_products" type="boolean">
+  When true, also includes entries from sub-products if this is a parent product.
+</ParamField>
+
+<ParamField query="query[]" type="string[]">
+  Filter conditions in the form `<field><operator><value>`. Supported operators: `=`, `!=`, `~`, `!~`, `<`, `>`, `<=`, `>=`, `§`.
+</ParamField>
+
+<ParamField query="order" type="string">
+  Field to sort by, with optional `:asc` or `:desc` suffix.
+</ParamField>
+
+<ParamField query="limit" type="integer">
+  Maximum number of entries to return.
+</ParamField>
+
+<ParamField query="offset" type="integer">
+  Number of entries to skip.
+</ParamField>
+
+```bash
+curl -X GET https://your-grocy-instance/api/stock/products/42/entries \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+---
+
+### GET /api/stock/products/\{productId\}/locations
+
+Returns all locations where the given product currently has stock.
+
+<ParamField path="productId" type="integer" required>
+  A valid product ID.
+</ParamField>
+
+<ParamField query="include_sub_products" type="boolean">
+  When true, also includes locations from sub-products.
+</ParamField>
+
+```bash
+curl -X GET https://your-grocy-instance/api/stock/products/42/locations \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+#### Response fields
+
+<ResponseField name="id" type="integer">Location-product relation ID.</ResponseField>
+<ResponseField name="product_id" type="integer">The product ID.</ResponseField>
+<ResponseField name="amount" type="number">Amount of product stocked at this location.</ResponseField>
+<ResponseField name="location_id" type="integer">The location ID.</ResponseField>
+<ResponseField name="location_name" type="string">The location name.</ResponseField>
+<ResponseField name="location_is_freezer" type="integer">1 if the location is a freezer.</ResponseField>
+
+---
+
+### GET /api/stock/products/\{productId\}/price-history
+
+Returns the purchase price history for a product.
+
+<ParamField path="productId" type="integer" required>
+  A valid product ID.
+</ParamField>
+
+```bash
+curl -X GET https://your-grocy-instance/api/stock/products/42/price-history \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+#### Response fields
+
+<ResponseField name="date" type="string (date-time)">
+  When the product was purchased at this price.
+</ResponseField>
+
+<ResponseField name="price" type="number">
+  The purchase price at that date.
+</ResponseField>
+
+<ResponseField name="shopping_location" type="object">
+  The store where the product was purchased.
+</ResponseField>
+
+---
+
+## Add product
+
+### POST /api/stock/products/\{productId\}/add
+
+Adds stock for the given product. When tare weight handling is enabled on the product, the `amount` must include the container weight — Grocy calculates the actual net amount automatically.
+
+<ParamField path="productId" type="integer" required>
+  A valid product ID.
+</ParamField>
+
+#### Request body
+
+<ParamField body="amount" type="number" required>
+  The amount to add. For tare weight-enabled products, provide the gross amount including container weight.
+</ParamField>
+
+<ParamField body="best_before_date" type="string (date)">
+  Best-before date for this stock entry. When omitted, the current date is used.
+</ParamField>
+
+<ParamField body="transaction_type" type="string">
+  One of: `purchase`, `consume`, `inventory-correction`, `product-opened`. Defaults to `purchase`.
+</ParamField>
+
+<ParamField body="price" type="number">
+  Purchase price per stock quantity unit in the configured currency.
+</ParamField>
+
+<ParamField body="location_id" type="integer">
+  Storage location for this entry. When omitted, the product's default location is used.
+</ParamField>
+
+<ParamField body="shopping_location_id" type="integer">
+  The store where the product was purchased.
+</ParamField>
+
+<ParamField body="stock_label_type" type="integer">
+  `1` = No label, `2` = Single label, `3` = Label per unit.
+</ParamField>
+
+<ParamField body="note" type="string">
+  An optional note for the stock entry.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/products/42/add \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "amount": 2,
+    "best_before_date": "2024-12-31",
+    "transaction_type": "purchase",
+    "price": 1.99
+  }'
+```
+
+Returns an array of `StockLogEntry` objects.
+
+---
+
+## Consume product
+
+### POST /api/stock/products/\{productId\}/consume
+
+Removes stock for the given product, following the configured consume rule (opened first, then first-due, then first-in first-out).
+
+<ParamField path="productId" type="integer" required>
+  A valid product ID.
+</ParamField>
+
+#### Request body
+
+<ParamField body="amount" type="number" required>
+  The amount to consume.
+</ParamField>
+
+<ParamField body="transaction_type" type="string">
+  One of: `purchase`, `consume`, `inventory-correction`, `product-opened`. Defaults to `consume`.
+</ParamField>
+
+<ParamField body="spoiled" type="boolean" default="false">
+  Set to `true` if the product was spoiled.
+</ParamField>
+
+<ParamField body="stock_entry_id" type="string">
+  Consume a specific stock entry by its `stock_id`. When supplied, `amount` must be `1`.
+</ParamField>
+
+<ParamField body="recipe_id" type="integer">
+  Associate this consumption with a recipe (for statistics only).
+</ParamField>
+
+<ParamField body="location_id" type="integer">
+  Only consume stock from this location. When omitted, stock from any location is considered.
+</ParamField>
+
+<ParamField body="exact_amount" type="boolean">
+  For tare weight-enabled products, set to `true` when `amount` is the absolute net amount to consume.
+</ParamField>
+
+<ParamField body="allow_subproduct_substitution" type="boolean">
+  When `true`, use any in-stock sub-product if the parent product is not currently in stock.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/products/42/consume \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "amount": 1,
+    "transaction_type": "consume",
+    "spoiled": false
+  }'
+```
+
+Returns an array of `StockLogEntry` objects.
+
+---
+
+## Transfer product
+
+### POST /api/stock/products/\{productId\}/transfer
+
+Transfers stock from one location to another. Tare weight handling is not supported for this operation.
+
+<ParamField path="productId" type="integer" required>
+  A valid product ID.
+</ParamField>
+
+#### Request body
+
+<ParamField body="amount" type="number" required>
+  The amount to transfer.
+</ParamField>
+
+<ParamField body="location_id_from" type="integer" required>
+  The source location ID.
+</ParamField>
+
+<ParamField body="location_id_to" type="integer" required>
+  The destination location ID.
+</ParamField>
+
+<ParamField body="stock_entry_id" type="string">
+  Transfer a specific stock entry by its `stock_id`. When supplied, `amount` must be `1`.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/products/42/transfer \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "amount": 1,
+    "location_id_from": 1,
+    "location_id_to": 3
+  }'
+```
+
+Returns an array of `StockLogEntry` objects.
+
+---
+
+## Inventory product
+
+### POST /api/stock/products/\{productId\}/inventory
+
+Sets the stock for a product to a specific amount. Grocy will add or remove stock as needed to reach the target amount.
+
+<ParamField path="productId" type="integer" required>
+  A valid product ID.
+</ParamField>
+
+#### Request body
+
+<ParamField body="new_amount" type="number" required>
+  The new target stock amount. Grocy will add or remove stock to reach this value.
+</ParamField>
+
+<ParamField body="best_before_date" type="string (date)">
+  Best-before date applied to any stock that is added (not removed).
+</ParamField>
+
+<ParamField body="shopping_location_id" type="integer">
+  Store to associate with any stock added.
+</ParamField>
+
+<ParamField body="location_id" type="integer">
+  Location for added stock. When omitted, the product's default location is used.
+</ParamField>
+
+<ParamField body="price" type="number">
+  Price per unit for any stock added. When omitted, the last price is used.
+</ParamField>
+
+<ParamField body="note" type="string">
+  An optional note for added stock entries.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/products/42/inventory \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "new_amount": 5,
+    "best_before_date": "2024-12-31"
+  }'
+```
+
+Returns an array of `StockLogEntry` objects.
+
+---
+
+## Open product
+
+### POST /api/stock/products/\{productId\}/open
+
+Marks a product as opened. Opening a product may trigger a shorter best-before date if the product has `default_best_before_days_after_open` configured.
+
+<ParamField path="productId" type="integer" required>
+  A valid product ID.
+</ParamField>
+
+#### Request body
+
+<ParamField body="amount" type="number" required>
+  The amount to mark as opened.
+</ParamField>
+
+<ParamField body="stock_entry_id" type="string">
+  Open a specific stock entry. When supplied, `amount` must be `1`.
+</ParamField>
+
+<ParamField body="allow_subproduct_substitution" type="boolean">
+  When `true`, use any in-stock sub-product if the parent product is not currently in stock.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/products/42/open \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"amount": 1}'
+```
+
+Returns an array of `StockLogEntry` objects.
+
+---
+
+## Barcode access
+
+### GET /api/stock/products/by-barcode/\{barcode\}
+
+Looks up a product by its barcode and returns the full product details.
+
+<ParamField path="barcode" type="string" required>
+  The product barcode to look up.
+</ParamField>
+
+```bash
+curl -X GET "https://your-grocy-instance/api/stock/products/by-barcode/4006381333931" \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+Returns a `ProductDetailsResponse` object (same structure as `GET /api/stock/products/{productId}`).
+
+---
+
+### POST /api/stock/products/by-barcode/\{barcode\}/add
+
+Adds stock for the product identified by the given barcode. Accepts the same request body as `POST /api/stock/products/{productId}/add`.
+
+<ParamField path="barcode" type="string" required>
+  The product barcode.
+</ParamField>
+
+```bash
+curl -X POST "https://your-grocy-instance/api/stock/products/by-barcode/4006381333931/add" \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"amount": 1, "transaction_type": "purchase"}'
+```
+
+---
+
+### POST /api/stock/products/by-barcode/\{barcode\}/consume
+
+Consumes stock for the product identified by the given barcode. Accepts the same request body as `POST /api/stock/products/{productId}/consume`.
+
+<ParamField path="barcode" type="string" required>
+  The product barcode.
+</ParamField>
+
+```bash
+curl -X POST "https://your-grocy-instance/api/stock/products/by-barcode/4006381333931/consume" \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"amount": 1, "transaction_type": "consume"}'
+```
+
+---
+
+## Stock entries
+
+### GET /api/stock/entry/\{entryId\}
+
+Returns the details of a specific stock entry.
+
+<ParamField path="entryId" type="integer" required>
+  A valid stock entry ID.
+</ParamField>
+
+```bash
+curl -X GET https://your-grocy-instance/api/stock/entry/77 \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+#### Response fields
+
+<ResponseField name="id" type="integer">The entry ID.</ResponseField>
+<ResponseField name="product_id" type="integer">The product this entry belongs to.</ResponseField>
+<ResponseField name="amount" type="number">The amount in this entry.</ResponseField>
+<ResponseField name="best_before_date" type="string (date)">The best-before date of this entry.</ResponseField>
+<ResponseField name="purchased_date" type="string (date)">When this entry was purchased.</ResponseField>
+<ResponseField name="stock_id" type="string">A unique identifier that persists for the lifetime of this stock entry.</ResponseField>
+<ResponseField name="price" type="number">The price paid for this entry.</ResponseField>
+<ResponseField name="open" type="integer">1 if this entry is opened.</ResponseField>
+<ResponseField name="opened_date" type="string (date)">When this entry was opened.</ResponseField>
+<ResponseField name="location_id" type="integer">The storage location ID.</ResponseField>
+<ResponseField name="note" type="string">Any note attached to this entry.</ResponseField>
+
+---
+
+### PUT /api/stock/entry/\{entryId\}
+
+Edits a specific stock entry.
+
+<ParamField path="entryId" type="integer" required>
+  A valid stock entry ID.
+</ParamField>
+
+#### Request body
+
+<ParamField body="amount" type="number">
+  New amount for the entry.
+</ParamField>
+
+<ParamField body="best_before_date" type="string (date)">
+  New best-before date.
+</ParamField>
+
+<ParamField body="price" type="number">
+  New price for the entry.
+</ParamField>
+
+<ParamField body="open" type="boolean">
+  Whether the entry is opened.
+</ParamField>
+
+<ParamField body="location_id" type="integer">
+  New storage location.
+</ParamField>
+
+<ParamField body="shopping_location_id" type="integer">
+  New shopping location.
+</ParamField>
+
+<ParamField body="purchased_date" type="string (date)">
+  New purchase date.
+</ParamField>
+
+```bash
+curl -X PUT https://your-grocy-instance/api/stock/entry/77 \
+  -H 'GROCY-API-KEY: your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "amount": 2,
+    "best_before_date": "2024-12-31",
+    "price": 1.99
+  }'
+```
+
+Returns an array of `StockLogEntry` objects.
+
+---
+
+### GET /api/stock/locations/\{locationId\}/entries
+
+Returns all stock entries at the given location.
+
+<ParamField path="locationId" type="integer" required>
+  A valid location ID.
+</ParamField>
+
+<ParamField query="query[]" type="string[]">
+  Filter conditions in the form `<field><operator><value>`.
+</ParamField>
+
+<ParamField query="order" type="string">
+  Field to sort by, with optional `:asc` or `:desc` suffix.
+</ParamField>
+
+<ParamField query="limit" type="integer">
+  Maximum number of entries to return.
+</ParamField>
+
+```bash
+curl -X GET https://your-grocy-instance/api/stock/locations/1/entries \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+---
+
+## Bookings and transactions
+
+### GET /api/stock/bookings/\{bookingId\}
+
+Returns a single stock booking (log entry).
+
+<ParamField path="bookingId" type="integer" required>
+  A valid stock booking ID.
+</ParamField>
+
+```bash
+curl -X GET https://your-grocy-instance/api/stock/bookings/123 \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+Returns a `StockLogEntry` object.
+
+---
+
+### POST /api/stock/bookings/\{bookingId\}/undo
+
+Undoes a specific stock booking.
+
+<ParamField path="bookingId" type="integer" required>
+  A valid stock booking ID.
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/bookings/123/undo \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+Returns `204 No Content` on success.
+
+---
+
+### GET /api/stock/transactions/\{transactionId\}
+
+Returns all stock bookings belonging to a single transaction. A transaction groups all the bookings created by a single API operation (e.g., all bookings from one `add` call).
+
+<ParamField path="transactionId" type="string" required>
+  A valid stock transaction ID (UUID string).
+</ParamField>
+
+```bash
+curl -X GET "https://your-grocy-instance/api/stock/transactions/a1b2c3d4-..." \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+Returns an array of `StockLogEntry` objects.
+
+---
+
+### POST /api/stock/transactions/\{transactionId\}/undo
+
+Undoes an entire transaction, reversing all bookings that were part of it.
+
+<ParamField path="transactionId" type="string" required>
+  A valid stock transaction ID.
+</ParamField>
+
+```bash
+curl -X POST "https://your-grocy-instance/api/stock/transactions/a1b2c3d4-.../undo" \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+Returns `204 No Content` on success.
+
+---
+
+## External barcode lookup
+
+### GET /api/stock/barcodes/external-lookup/\{barcode\}
+
+Performs an external barcode lookup using the configured plugin. You can optionally add the found product directly to your Grocy database.
+
+<ParamField path="barcode" type="string" required>
+  The barcode to look up.
+</ParamField>
+
+<ParamField query="add" type="boolean" default="false">
+  When `true`, the product is added to your Grocy database if found, and the new product ID is included in the response.
+</ParamField>
+
+```bash
+curl -X GET "https://your-grocy-instance/api/stock/barcodes/external-lookup/0012345678901?add=true" \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+#### Response fields
+
+<ResponseField name="name" type="string">Product name from the external source.</ResponseField>
+<ResponseField name="barcode" type="string">The barcode string (may contain multiple barcodes separated by commas).</ResponseField>
+<ResponseField name="id" type="integer">The ID of the newly created product (only present when `add=true` and a product was found).</ResponseField>
+<ResponseField name="location_id" type="integer">Suggested location ID.</ResponseField>
+<ResponseField name="qu_id_purchase" type="integer">Suggested purchase quantity unit ID.</ResponseField>
+<ResponseField name="qu_id_stock" type="integer">Suggested stock quantity unit ID.</ResponseField>
+
+<Note>
+  Returns `null` when no product is found for the given barcode. Returns a `400` error if the external lookup plugin encounters an error.
+</Note>
+
+---
+
+## Merge products
+
+### POST /api/stock/products/\{productIdToKeep\}/merge/\{productIdToRemove\}
+
+Merges two products into one. All stock, barcodes, and history from the product to remove are transferred to the product to keep, then the source product is deleted.
+
+<ParamField path="productIdToKeep" type="integer" required>
+  The ID of the product to keep after the merge.
+</ParamField>
+
+<ParamField path="productIdToRemove" type="integer" required>
+  The ID of the product to merge into the kept product (will be deleted).
+</ParamField>
+
+```bash
+curl -X POST https://your-grocy-instance/api/stock/products/42/merge/99 \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+Returns `204 No Content` on success.
+
+<Warning>
+  This operation is irreversible. The product specified in `productIdToRemove` will be permanently deleted.
+</Warning>

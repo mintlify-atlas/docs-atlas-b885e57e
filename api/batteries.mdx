@@ -1,0 +1,216 @@
+---
+title: "Batteries"
+description: "Track battery charge cycles via the API"
+---
+
+Grocy's batteries API lets you monitor the charge status of batteries, record new charge cycles, and undo mistakes. Authentication requires an API key sent in the `GROCY-API-KEY` header.
+
+## List batteries
+
+Returns all batteries with their current status, including when each was last charged and the next estimated charge time.
+
+```http
+GET /api/batteries
+```
+
+**Query parameters**
+
+<ParamField query="query[]" type="string[]">
+  Filter conditions in the form `<field><operator><value>`. Supported operators: `=`, `!=`, `~` (LIKE), `!~` (not LIKE), `<`, `>`, `<=`, `>=`, `§` (regex). Example: `query[]=next_estimated_charge_time<2024-12-31`.
+</ParamField>
+
+<ParamField query="order" type="string">
+  Field name to sort by. Append `:asc` or `:desc` to control direction, e.g. `next_estimated_charge_time:asc`.
+</ParamField>
+
+<ParamField query="limit" type="integer">
+  Maximum number of objects to return.
+</ParamField>
+
+<ParamField query="offset" type="integer">
+  Number of objects to skip (for pagination).
+</ParamField>
+
+**Response**
+
+Returns an array of `CurrentBatteryResponse` objects.
+
+<ResponseField name="battery_id" type="integer">
+  The battery's unique identifier.
+</ResponseField>
+
+<ResponseField name="last_tracked_time" type="string (date-time)">
+  When this battery was last charged.
+</ResponseField>
+
+<ResponseField name="next_estimated_charge_time" type="string (date-time)">
+  The next estimated time to charge this battery. Returns `2999-12-31 23:59:59` when no `charge_interval_days` is configured.
+</ResponseField>
+
+```bash
+curl -X GET "https://your-grocy-instance/api/batteries" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Get battery details
+
+Returns full details for a single battery, including charge cycle count and schedule configuration.
+
+```http
+GET /api/batteries/{batteryId}
+```
+
+<ParamField path="batteryId" type="integer" required>
+  A valid battery ID.
+</ParamField>
+
+**Response**
+
+Returns a `BatteryDetailsResponse` object.
+
+<ResponseField name="battery" type="object">
+  The full `Battery` object. Key fields:
+
+  - `id` (integer) — unique identifier
+  - `name` (string) — battery name
+  - `description` (string) — optional description
+  - `used_in` (string) — where the battery is installed, e.g. `"TV remote control"`
+  - `charge_interval_days` (integer) — how often to charge; `0` means no fixed schedule
+  - `row_created_timestamp` (string) — creation timestamp
+</ResponseField>
+
+<ResponseField name="last_charged" type="string (date-time)">
+  When this battery was last charged.
+</ResponseField>
+
+<ResponseField name="charge_cycles_count" type="integer">
+  Total number of charge cycles recorded for this battery.
+</ResponseField>
+
+<ResponseField name="next_estimated_charge_time" type="string (date-time)">
+  The next estimated charge time based on `charge_interval_days` and the last charge.
+</ResponseField>
+
+```bash
+curl -X GET "https://your-grocy-instance/api/batteries/1" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Track a charge cycle
+
+Records that a battery has been charged. Returns the new charge cycle log entry.
+
+```http
+POST /api/batteries/{batteryId}/charge
+```
+
+<ParamField path="batteryId" type="integer" required>
+  A valid battery ID.
+</ParamField>
+
+**Request body**
+
+<ParamField body="tracked_time" type="string (date-time)">
+  The time the battery was charged. Defaults to the current server time when omitted.
+</ParamField>
+
+**Response**
+
+Returns a `BatteryChargeCycleEntry` object.
+
+<ResponseField name="id" type="integer">
+  The charge cycle log entry ID. Use this to undo the cycle if needed.
+</ResponseField>
+
+<ResponseField name="battery_id" type="integer">
+  The ID of the battery that was charged.
+</ResponseField>
+
+<ResponseField name="tracked_time" type="string (date-time)">
+  The recorded time of the charge.
+</ResponseField>
+
+<ResponseField name="row_created_timestamp" type="string (date-time)">
+  When this log entry was created.
+</ResponseField>
+
+```bash
+curl -X POST "https://your-grocy-instance/api/batteries/1/charge" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"tracked_time": "2024-03-15 20:00:00"}'
+```
+
+---
+
+## Undo a charge cycle
+
+Reverses a previously recorded charge cycle.
+
+```http
+POST /api/batteries/charge-cycles/{chargeCycleId}/undo
+```
+
+<ParamField path="chargeCycleId" type="integer" required>
+  A valid charge cycle ID. You get this from the `id` field returned when you track a charge cycle.
+</ParamField>
+
+Returns `204 No Content` on success.
+
+```bash
+curl -X POST "https://your-grocy-instance/api/batteries/charge-cycles/7/undo" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Print battery label
+
+Triggers the configured label printer to print a Grocycode label for the given battery. Returns the webhook payload sent to the label printer.
+
+```http
+GET /api/batteries/{batteryId}/printlabel
+```
+
+<ParamField path="batteryId" type="integer" required>
+  A valid battery ID.
+</ParamField>
+
+```bash
+curl -X GET "https://your-grocy-instance/api/batteries/1/printlabel" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Accessing battery data via the generic entity API
+
+You can read battery definitions through the generic entity endpoint.
+
+**List all battery definitions**
+
+```bash
+curl -X GET "https://your-grocy-instance/api/objects/batteries" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+**Create a battery**
+
+```bash
+curl -X POST "https://your-grocy-instance/api/objects/batteries" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Kitchen clock battery",
+    "used_in": "Kitchen wall clock",
+    "charge_interval_days": 365
+  }'
+```
+
+You can also read charge history via `GET /api/objects/battery_charge_cycles`. That entity is read-only through the generic API.
+
+See [Generic Entities](/api/generic-entities) for full documentation on filtering, pagination, and CRUD operations.

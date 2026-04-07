@@ -1,0 +1,84 @@
+---
+title: 'Calendar'
+description: 'Unified calendar view for all due items across Grocy'
+keywords: ['calendar', 'ical', 'due dates', 'overview', 'events', 'meal plan']
+---
+
+## Overview
+
+The calendar (`/calendar`) brings everything together in one place. All due items from every feature area appear as events on a single calendar view — expiring products, due tasks, scheduled chores, battery charges, and meal plan entries.
+
+The calendar renders using a standard month/week/day view. Each event type has its own colour so you can see at a glance which area of Grocy it comes from.
+
+## Event types and colours
+
+| Event type | Default colour | Source |
+|---|---|---|
+| Expiring products | `#007bff` (blue) | Stock best-before dates |
+| Tasks | `#28a745` (green) | Tasks with a due date |
+| Chores | `#ffc107` (yellow/amber) | Chores with a next estimated execution |
+| Battery charge cycles | `#17a2b8` (teal) | Batteries with an upcoming charge date |
+| Meal plan | `#6c757d` (grey) | Meal plan entries |
+
+All five colours are configurable per user in **User settings** → **Calendar**. Any valid CSS hex colour code is accepted.
+
+## Week numbers and first day of week
+
+Two server-level settings control the calendar layout:
+
+| Setting | Default | Description |
+|---|---|---|
+| `CALENDAR_SHOW_WEEK_OF_YEAR` | `true` | Show ISO week numbers in the calendar header |
+| `CALENDAR_FIRST_DAY_OF_WEEK` | _(locale default)_ | The first day of the week. `0` = Sunday, `1` = Monday, and so on. Leave empty to use the locale default. |
+
+Set these in `data/config.php`.
+
+## iCal export
+
+Grocy exposes a standard iCal feed that any calendar application can subscribe to. The feed includes all the same events shown in the Grocy calendar UI.
+
+**iCal feed URL:**
+
+```text
+/api/calendar/ical
+```
+
+**Sharing link (authentication-free URL):**
+
+```http
+GET /api/calendar/ical/sharing-link
+```
+
+The sharing link endpoint returns a pre-authenticated URL that you can subscribe to from external apps without needing to pass an API key on every request. This URL is user-specific — anyone who has the link can read your calendar events.
+
+<Warning>
+  Treat the sharing link as a secret. Anyone with the URL can read your Grocy calendar data without logging in.
+</Warning>
+
+## Subscribing from external calendar apps
+
+Copy the sharing link and subscribe to it as an external calendar in your preferred app:
+
+<Tabs>
+  <Tab title="Google Calendar">
+    1. Open Google Calendar.
+    2. Click **+** next to **Other calendars** → **From URL**.
+    3. Paste the Grocy iCal sharing link.
+    4. Click **Add calendar**.
+
+    Google Calendar refreshes external calendars approximately every 24 hours.
+  </Tab>
+  <Tab title="Apple Calendar">
+    1. Open Calendar on macOS or iOS.
+    2. Choose **File** → **New Calendar Subscription** (macOS) or **Add Calendar** → **Add Subscription Calendar** (iOS).
+    3. Paste the Grocy iCal sharing link.
+    4. Configure the refresh interval and click **Subscribe**.
+  </Tab>
+  <Tab title="Thunderbird / other apps">
+    Most calendar applications support iCal subscriptions. Look for an option like **Add calendar from URL**, **Subscribe**, or **Import iCal**. Paste the sharing link when prompted.
+  </Tab>
+</Tabs>
+
+<Note>
+  Grocy must be accessible over HTTPS for external calendar apps to subscribe successfully. Most modern calendar clients enforce secure connections for remote calendar feeds.
+</Note>

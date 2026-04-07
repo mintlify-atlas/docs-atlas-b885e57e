@@ -1,0 +1,99 @@
+---
+title: "API overview"
+description: "Use the Grocy REST API to automate and integrate with your household data"
+---
+
+## Introduction
+
+Grocy exposes a full REST API for every operation the application supports. The web frontend uses exactly this API for everything — so anything you can do in the UI, you can also do via the API.
+
+The API follows the [OpenAPI 3.1.0](https://spec.openapis.org/oas/v3.1.0) specification. An interactive Swagger UI is available at `/api` on your Grocy instance.
+
+<CardGroup cols={2}>
+  <Card title="Interactive API docs" icon="browser" href="https://demo.grocy.info/api">
+    Explore and test the API live using the Swagger UI on the demo instance
+  </Card>
+  <Card title="OpenAPI specification" icon="file-code" href="https://demo.grocy.info/api/openapi/specification">
+    Download the raw OpenAPI 3.1.0 JSON specification
+  </Card>
+</CardGroup>
+
+<Note>
+  The public demo at [demo.grocy.info](https://demo.grocy.info) has authentication disabled. You can use it to explore the API without setting up your own instance.
+</Note>
+
+## Base URL
+
+All API endpoints are served under the `/api` path on your Grocy instance:
+
+```
+https://your-grocy.example.com/api
+```
+
+For example, to retrieve your current stock:
+
+```
+https://your-grocy.example.com/api/stock
+```
+
+## API resources
+
+<CardGroup cols={2}>
+  <Card title="System" icon="server" href="/api/system">
+    Version info, server time, configuration values, and database change timestamps
+  </Card>
+  <Card title="Stock" icon="boxes-stacked" href="/api/stock">
+    Inventory overview, purchase, consume, transfer, open products, price history, and barcode lookups
+  </Card>
+  <Card title="Shopping list" icon="cart-shopping" href="/api/shopping-list">
+    Add and remove products, clear lists, and auto-add missing or overdue items
+  </Card>
+  <Card title="Recipes" icon="utensils" href="/api/recipes">
+    Check recipe fulfillment, consume recipes, and add unfulfilled ingredients to the shopping list
+  </Card>
+  <Card title="Chores" icon="broom" href="/api/chores">
+    View current chore schedule, execute chores, and undo executions
+  </Card>
+  <Card title="Tasks" icon="list-check" href="/api/tasks">
+    View current tasks, mark tasks complete, and undo completions
+  </Card>
+  <Card title="Batteries" icon="battery-full" href="/api/batteries">
+    View battery charge status, record charge cycles, and undo charge events
+  </Card>
+  <Card title="Generic entities" icon="database" href="/api/generic-entities">
+    Full CRUD access to any Grocy entity — products, locations, quantity units, and more
+  </Card>
+</CardGroup>
+
+## Response format
+
+All API responses are JSON. Successful responses return the requested data directly. Error responses include a `description` field explaining what went wrong:
+
+```json
+{
+  "description": "The operation was not successful"
+}
+```
+
+HTTP status codes follow standard conventions:
+
+| Status | Meaning |
+|--------|---------|
+| `200` | Request succeeded |
+| `204` | Request succeeded, no content returned |
+| `400` | Bad request — check `description` for details |
+| `401` | Unauthorized — API key missing or invalid |
+| `404` | Resource not found |
+| `500` | Server error |
+
+## OpenAPI specification
+
+You can download the full OpenAPI specification directly from your Grocy instance:
+
+```
+GET /api/openapi/specification
+```
+
+The specification is generated dynamically, so it reflects the exact version and entity configuration of your installation.
+
+To view the interactive Swagger UI, navigate to `/api` on your instance (for example, `https://your-grocy.example.com/api`).

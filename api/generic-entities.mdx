@@ -1,0 +1,538 @@
+---
+title: "Generic entities"
+description: "CRUD access to Grocy's data entities"
+---
+
+Grocy exposes a generic CRUD interface for most of its internal data tables. You can use these endpoints to read and write master data (products, locations, chores, tasks, and more) without needing dedicated API routes for every entity. This interface also supports user-defined entities created through the Grocy UI.
+
+Authentication requires an API key sent in the `GROCY-API-KEY` header.
+
+## Available entities
+
+The following built-in entities are available. Pass any of these as the `{entity}` path parameter.
+
+| Entity | Description |
+|--------|-------------|
+| `products` | Product definitions |
+| `product_barcodes` | Barcodes linked to products |
+| `locations` | Storage locations |
+| `shopping_list` | Items on shopping lists |
+| `shopping_lists` | Shopping list definitions |
+| `quantity_units` | Units of measure |
+| `quantity_unit_conversions` | Conversion factors between units |
+| `product_groups` | Product category groups |
+| `chores` | Chore definitions |
+| `chores_log` | Chore execution history (read-only) |
+| `tasks` | Task definitions |
+| `task_categories` | Task category definitions |
+| `batteries` | Battery definitions |
+| `battery_charge_cycles` | Battery charge history (read-only) |
+| `recipes` | Recipe definitions |
+| `recipes_pos` | Recipe ingredient positions |
+| `recipes_nestings` | Nested recipe relationships |
+| `meal_plan` | Meal plan entries |
+| `equipment` | Equipment definitions |
+| `stock` | Current stock entries (read-only) |
+| `stock_log` | Stock transaction log (read-only) |
+| `userentities` | User-defined entity schemas |
+| `userobjects` | Objects of user-defined entities |
+
+<Note>
+  Entities marked read-only (`chores_log`, `battery_charge_cycles`, `stock`, `stock_log`, and several others) support `GET` requests but reject `POST`, `PUT`, and `DELETE`. Use the dedicated API routes for those entities to create or modify records.
+</Note>
+
+---
+
+## List objects
+
+Returns all objects of the given entity. Supports filtering, sorting, and pagination.
+
+```http
+GET /api/objects/{entity}
+```
+
+<ParamField path="entity" type="string" required>
+  A valid entity name from the list above.
+</ParamField>
+
+<ParamField query="query[]" type="string[]">
+  Filter conditions. Each entry is a string in the form `<field><operator><value>`.
+
+  Supported operators:
+  - `=` — equal
+  - `!=` — not equal
+  - `~` — LIKE (SQL pattern matching)
+  - `!~` — not LIKE
+  - `<` — less than
+  - `>` — greater than
+  - `<=` — less than or equal
+  - `>=` — greater than or equal
+  - `§` — regular expression
+
+  You can supply multiple `query[]` parameters to combine conditions with AND logic. Example: `query[]=name~Kitchen&query[]=active=1`.
+</ParamField>
+
+<ParamField query="order" type="string">
+  Field name to sort results by. Append `:asc` or `:desc` to control direction (defaults to `asc`). Example: `order=name:desc`.
+</ParamField>
+
+<ParamField query="limit" type="integer">
+  Maximum number of objects to return.
+</ParamField>
+
+<ParamField query="offset" type="integer">
+  Number of objects to skip. Use together with `limit` for pagination.
+</ParamField>
+
+**Response**
+
+Returns a JSON array of entity objects. Each object includes any defined userfields in a `userfields` key.
+
+```bash
+# List all chores, ordered by name
+curl -X GET "https://your-grocy-instance/api/objects/chores?order=name:asc" \
+  -H "GROCY-API-KEY: your-api-key"
+
+# Filter tasks that are not yet done
+curl -X GET "https://your-grocy-instance/api/objects/tasks?query[]=done=0" \
+  -H "GROCY-API-KEY: your-api-key"
+
+# Paginate: get items 21–40
+curl -X GET "https://your-grocy-instance/api/objects/products?limit=20&offset=20" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Get a single object
+
+Returns a single object of the given entity by its ID.
+
+```http
+GET /api/objects/{entity}/{objectId}
+```
+
+<ParamField path="entity" type="string" required>
+  A valid entity name.
+</ParamField>
+
+<ParamField path="objectId" type="integer" required>
+  The ID of the object to retrieve.
+</ParamField>
+
+**Response**
+
+Returns the entity object including a `userfields` key containing any userfield values.
+
+```bash
+curl -X GET "https://your-grocy-instance/api/objects/products/1" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Create an object
+
+Adds a new object to the given entity. Returns the ID of the created object.
+
+```http
+POST /api/objects/{entity}
+```
+
+<ParamField path="entity" type="string" required>
+  A valid entity name. The entity must support creation (not a read-only entity).
+</ParamField>
+
+**Request body**
+
+Send a JSON object whose fields correspond to the entity's schema. Only include fields you want to set — any omitted fields use their default values.
+
+**Response**
+
+<ResponseField name="created_object_id" type="integer">
+  The ID of the newly created object.
+</ResponseField>
+
+```bash
+# Create a new location
+curl -X POST "https://your-grocy-instance/api/objects/locations" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Pantry", "description": "Dry storage shelf"}'
+
+# Create a new task
+curl -X POST "https://your-grocy-instance/api/objects/tasks" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Clean oven",
+    "due_date": "2024-04-01 00:00:00",
+    "category_id": 1
+  }'
+```
+
+---
+
+## Update an object
+
+Replaces the fields of an existing object. Only the fields you include in the request body are updated; other fields are left unchanged.
+
+```http
+PUT /api/objects/{entity}/{objectId}
+```
+
+<ParamField path="entity" type="string" required>
+  A valid entity name that supports editing.
+</ParamField>
+
+<ParamField path="objectId" type="integer" required>
+  The ID of the object to update.
+</ParamField>
+
+**Request body**
+
+A JSON object containing the fields to update.
+
+Returns `204 No Content` on success.
+
+```bash
+curl -X PUT "https://your-grocy-instance/api/objects/tasks/3" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"due_date": "2024-05-15 00:00:00"}'
+```
+
+---
+
+## Delete an object
+
+Deletes the given object permanently.
+
+```http
+DELETE /api/objects/{entity}/{objectId}
+```
+
+<ParamField path="entity" type="string" required>
+  A valid entity name that supports deletion.
+</ParamField>
+
+<ParamField path="objectId" type="integer" required>
+  The ID of the object to delete.
+</ParamField>
+
+Returns `204 No Content` on success.
+
+```bash
+curl -X DELETE "https://your-grocy-instance/api/objects/locations/5" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Userfields
+
+Grocy lets you define custom fields (userfields) on entities through the UI. You can read and write these values through the API.
+
+### Get userfield values
+
+Returns all userfield values for a specific object.
+
+```http
+GET /api/userfields/{entity}/{objectId}
+```
+
+<ParamField path="entity" type="string" required>
+  A valid entity name.
+</ParamField>
+
+<ParamField path="objectId" type="string" required>
+  The ID of the object.
+</ParamField>
+
+**Response**
+
+Returns a JSON object of key/value pairs where each key is a userfield name.
+
+```bash
+curl -X GET "https://your-grocy-instance/api/userfields/products/1" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+### Set userfield values
+
+Sets one or more userfield values for the given object.
+
+```http
+PUT /api/userfields/{entity}/{objectId}
+```
+
+<ParamField path="entity" type="string" required>
+  A valid entity name.
+</ParamField>
+
+<ParamField path="objectId" type="string" required>
+  The ID of the object.
+</ParamField>
+
+**Request body**
+
+A JSON object of key/value pairs mapping userfield names to their new values.
+
+Returns `204 No Content` on success.
+
+```bash
+curl -X PUT "https://your-grocy-instance/api/userfields/products/1" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"my_custom_field": "some value", "rating": "5"}'
+```
+
+---
+
+## Files API
+
+You can upload, download, and delete files associated with Grocy entities. File names in the URL path must be **BASE64 encoded**.
+
+Valid file groups:
+
+| Group | Description |
+|-------|-------------|
+| `productpictures` | Product images |
+| `recipepictures` | Recipe images |
+| `equipmentmanuals` | Equipment manuals |
+| `userfiles` | Arbitrary user files |
+| `userpictures` | User profile pictures |
+
+### Upload a file
+
+```http
+PUT /api/files/{group}/{fileName}
+```
+
+<ParamField path="group" type="string" required>
+  A valid file group name.
+</ParamField>
+
+<ParamField path="fileName" type="string" required>
+  The file name including extension, BASE64 encoded. Example: `cookies.jpg` → `Y29va2llcy5qcGc=`.
+</ParamField>
+
+Send the raw binary file contents as the request body with `Content-Type: application/octet-stream`.
+
+Returns `204 No Content` on success.
+
+```bash
+# Upload a product picture (file name must be BASE64 encoded)
+FILENAME=$(echo -n "cookies.jpg" | base64)
+curl -X PUT "https://your-grocy-instance/api/files/productpictures/${FILENAME}" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/octet-stream" \
+  --data-binary @cookies.jpg
+```
+
+### Download a file
+
+```http
+GET /api/files/{group}/{fileName}
+```
+
+<ParamField path="group" type="string" required>
+  A valid file group name.
+</ParamField>
+
+<ParamField path="fileName" type="string" required>
+  The BASE64 encoded file name.
+</ParamField>
+
+<ParamField query="force_serve_as" type="string">
+  Set to `picture` to force the response to be served as an image.
+</ParamField>
+
+<ParamField query="best_fit_height" type="number">
+  When `force_serve_as=picture`: downscale the image to this height while preserving aspect ratio.
+</ParamField>
+
+<ParamField query="best_fit_width" type="number">
+  When `force_serve_as=picture`: downscale the image to this width while preserving aspect ratio.
+</ParamField>
+
+Returns the binary file contents with an automatically determined `Content-Type` header.
+
+```bash
+FILENAME=$(echo -n "cookies.jpg" | base64)
+curl -X GET "https://your-grocy-instance/api/files/productpictures/${FILENAME}" \
+  -H "GROCY-API-KEY: your-api-key" \
+  --output cookies.jpg
+```
+
+### Delete a file
+
+```http
+DELETE /api/files/{group}/{fileName}
+```
+
+<ParamField path="group" type="string" required>
+  A valid file group name.
+</ParamField>
+
+<ParamField path="fileName" type="string" required>
+  The BASE64 encoded file name.
+</ParamField>
+
+Returns `204 No Content` on success.
+
+```bash
+FILENAME=$(echo -n "cookies.jpg" | base64)
+curl -X DELETE "https://your-grocy-instance/api/files/productpictures/${FILENAME}" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## User management API
+
+Grocy exposes endpoints to list, create, edit, and delete users. These operations require admin permissions.
+
+### List users
+
+```http
+GET /api/users
+```
+
+Returns an array of user objects (without passwords). Supports the same `query[]`, `order`, `limit`, and `offset` parameters as the generic entity endpoints.
+
+```bash
+curl -X GET "https://your-grocy-instance/api/users" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+### Create a user
+
+```http
+POST /api/users
+```
+
+**Request body**
+
+<ParamField body="username" type="string" required>
+  The login username.
+</ParamField>
+
+<ParamField body="first_name" type="string">
+  The user's first name.
+</ParamField>
+
+<ParamField body="last_name" type="string">
+  The user's last name.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  The login password (plain text; Grocy hashes it on save).
+</ParamField>
+
+Returns `204 No Content` on success.
+
+```bash
+curl -X POST "https://your-grocy-instance/api/users" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"username": "alice", "first_name": "Alice", "password": "s3cr3t"}'
+```
+
+### Edit a user
+
+```http
+PUT /api/users/{userId}
+```
+
+<ParamField path="userId" type="integer" required>
+  A valid user ID.
+</ParamField>
+
+Send the fields to update in the request body. Returns `204 No Content` on success.
+
+### Delete a user
+
+```http
+DELETE /api/users/{userId}
+```
+
+<ParamField path="userId" type="integer" required>
+  A valid user ID.
+</ParamField>
+
+Returns `204 No Content` on success.
+
+---
+
+## Current user API
+
+These endpoints operate on the currently authenticated user.
+
+### Get current user info
+
+```http
+GET /api/user
+```
+
+Returns the authenticated user's profile object (id, username, first_name, last_name, display_name).
+
+```bash
+curl -X GET "https://your-grocy-instance/api/user" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+### Get all user settings
+
+```http
+GET /api/user/settings
+```
+
+Returns a JSON object of all key/value setting pairs for the current user.
+
+```bash
+curl -X GET "https://your-grocy-instance/api/user/settings" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+### Get a specific user setting
+
+```http
+GET /api/user/settings/{settingKey}
+```
+
+<ParamField path="settingKey" type="string" required>
+  The key of the user setting to retrieve.
+</ParamField>
+
+Returns a `UserSetting` object with a `value` field.
+
+```bash
+curl -X GET "https://your-grocy-instance/api/user/settings/night_mode_enabled" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+### Set a user setting
+
+```http
+PUT /api/user/settings/{settingKey}
+```
+
+<ParamField path="settingKey" type="string" required>
+  The key of the setting to set.
+</ParamField>
+
+**Request body**
+
+<ParamField body="value" type="string" required>
+  The new value for the setting.
+</ParamField>
+
+Returns `204 No Content` on success.
+
+```bash
+curl -X PUT "https://your-grocy-instance/api/user/settings/night_mode_enabled" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"value": "1"}'
+```

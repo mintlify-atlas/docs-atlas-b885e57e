@@ -1,0 +1,290 @@
+---
+title: "Chores"
+description: "Track and manage household chores via the API"
+---
+
+Grocy's chores API lets you list chores with their scheduling status, track executions, undo mistakes, and manage chore definitions. Authentication requires an API key sent in the `GROCY-API-KEY` header.
+
+## List chores
+
+Returns all chores including the next estimated execution time and the last tracked time for each.
+
+```http
+GET /api/chores
+```
+
+**Query parameters**
+
+<ParamField query="query[]" type="string[]">
+  Filter conditions in the form `<field><operator><value>`. Supported operators: `=`, `!=`, `~` (LIKE), `!~` (not LIKE), `<`, `>`, `<=`, `>=`, `§` (regex). Example: `query[]=chore_name~Kitchen`.
+</ParamField>
+
+<ParamField query="order" type="string">
+  Field name to sort by. Append `:asc` or `:desc` to control direction, e.g. `next_estimated_execution_time:asc`.
+</ParamField>
+
+<ParamField query="limit" type="integer">
+  Maximum number of objects to return.
+</ParamField>
+
+<ParamField query="offset" type="integer">
+  Number of objects to skip (for pagination).
+</ParamField>
+
+**Response**
+
+Returns an array of `CurrentChoreResponse` objects.
+
+<ResponseField name="chore_id" type="integer">
+  The chore's unique identifier.
+</ResponseField>
+
+<ResponseField name="chore_name" type="string">
+  The name of the chore.
+</ResponseField>
+
+<ResponseField name="last_tracked_time" type="string (date-time)">
+  When this chore was last marked as executed.
+</ResponseField>
+
+<ResponseField name="track_date_only" type="boolean">
+  Whether this chore only tracks dates (not times).
+</ResponseField>
+
+<ResponseField name="next_estimated_execution_time" type="string (date-time)">
+  The next scheduled execution time. Returns `2999-12-31 23:59:59` for manually-triggered chores.
+</ResponseField>
+
+<ResponseField name="next_execution_assigned_to_user_id" type="integer">
+  ID of the user assigned to the next execution, if any.
+</ResponseField>
+
+<ResponseField name="is_rescheduled" type="boolean">
+  Whether the next execution has been manually rescheduled.
+</ResponseField>
+
+<ResponseField name="is_reassigned" type="boolean">
+  Whether the next execution has been manually reassigned to a different user.
+</ResponseField>
+
+<ResponseField name="next_execution_assigned_user" type="object">
+  User object (id, username, display_name) of the assigned user.
+</ResponseField>
+
+```bash
+curl -X GET "https://your-grocy-instance/api/chores" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Get chore details
+
+Returns full details for a single chore, including its schedule configuration, track count, and last execution info.
+
+```http
+GET /api/chores/{choreId}
+```
+
+<ParamField path="choreId" type="integer" required>
+  A valid chore ID.
+</ParamField>
+
+**Response**
+
+Returns a `ChoreDetailsResponse` object.
+
+<ResponseField name="chore" type="object">
+  The full `Chore` object (id, name, description, period_type, period_days, assignment_type, etc.).
+</ResponseField>
+
+<ResponseField name="last_tracked" type="string (date-time)">
+  When this chore was last executed.
+</ResponseField>
+
+<ResponseField name="track_count" type="integer">
+  Total number of times this chore has been executed.
+</ResponseField>
+
+<ResponseField name="last_done_by" type="object">
+  User object of the person who last executed this chore.
+</ResponseField>
+
+<ResponseField name="next_estimated_execution_time" type="string (date-time)">
+  The next scheduled execution time.
+</ResponseField>
+
+<ResponseField name="next_execution_assigned_user" type="object">
+  User object for the next assigned executor.
+</ResponseField>
+
+<ResponseField name="average_execution_frequency_hours" type="integer">
+  Average time between executions in hours. `null` if the chore has never been executed.
+</ResponseField>
+
+```bash
+curl -X GET "https://your-grocy-instance/api/chores/1" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Track a chore execution
+
+Records that a chore has been performed. Returns the new log entry.
+
+```http
+POST /api/chores/{choreId}/execute
+```
+
+<ParamField path="choreId" type="integer" required>
+  A valid chore ID.
+</ParamField>
+
+**Request body**
+
+<ParamField body="tracked_time" type="string (date-time)">
+  The time the chore was performed. Defaults to the current server time when omitted. Accepts ISO 8601 date-time or date format.
+</ParamField>
+
+<ParamField body="done_by" type="integer">
+  User ID of who performed the chore. Defaults to the authenticated user when omitted.
+</ParamField>
+
+<ParamField body="skipped" type="boolean" default="false">
+  Set to `true` to track this execution as skipped rather than completed.
+</ParamField>
+
+**Response**
+
+Returns a `ChoreLogEntry` object with `id`, `chore_id`, `tracked_time`, and `row_created_timestamp`.
+
+```bash
+curl -X POST "https://your-grocy-instance/api/chores/1/execute" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"tracked_time": "2024-03-15 09:30:00", "done_by": 2, "skipped": false}'
+```
+
+---
+
+## Undo a chore execution
+
+Reverses a previously tracked chore execution.
+
+```http
+POST /api/chores/executions/{executionId}/undo
+```
+
+<ParamField path="executionId" type="integer" required>
+  A valid chore execution (log entry) ID. You get this ID from the `id` field returned when you track an execution.
+</ParamField>
+
+Returns `204 No Content` on success.
+
+```bash
+curl -X POST "https://your-grocy-instance/api/chores/executions/42/undo" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Recalculate next user assignments
+
+Recalculates which user should be assigned to the next execution of chores that use a user-assignment strategy.
+
+```http
+POST /api/chores/executions/calculate-next-assignments
+```
+
+**Request body**
+
+<ParamField body="chore_id" type="integer">
+  Limit recalculation to a specific chore. When omitted, all chores are recalculated.
+</ParamField>
+
+Returns `204 No Content` on success.
+
+```bash
+# Recalculate all chores
+curl -X POST "https://your-grocy-instance/api/chores/executions/calculate-next-assignments" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+
+# Recalculate a specific chore
+curl -X POST "https://your-grocy-instance/api/chores/executions/calculate-next-assignments" \
+  -H "GROCY-API-KEY: your-api-key" \
+  -H "Content-Type: application/json" \
+  -d '{"chore_id": 1}'
+```
+
+---
+
+## Merge two chores
+
+Merges one chore into another, transferring execution history. The source chore is deleted after the merge. Requires the `MASTER_DATA_EDIT` permission.
+
+```http
+POST /api/chores/{choreIdToKeep}/merge/{choreIdToRemove}
+```
+
+<ParamField path="choreIdToKeep" type="integer" required>
+  The ID of the chore to keep. All history from the removed chore will be reassigned to this one.
+</ParamField>
+
+<ParamField path="choreIdToRemove" type="integer" required>
+  The ID of the chore to remove after merging.
+</ParamField>
+
+Returns `204 No Content` on success.
+
+```bash
+curl -X POST "https://your-grocy-instance/api/chores/1/merge/5" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Print chore label
+
+Triggers the configured label printer to print a Grocycode label for the given chore. Returns the webhook payload sent to the label printer.
+
+```http
+GET /api/chores/{choreId}/printlabel
+```
+
+<ParamField path="choreId" type="integer" required>
+  A valid chore ID.
+</ParamField>
+
+```bash
+curl -X GET "https://your-grocy-instance/api/chores/1/printlabel" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+---
+
+## Accessing chore data via the generic entity API
+
+You can read and write chore definitions and execution history through the generic entity endpoints.
+
+**List all chore definitions**
+
+```bash
+curl -X GET "https://your-grocy-instance/api/objects/chores" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+Each chore object includes: `id`, `name`, `description`, `period_type` (`manually`, `hourly`, `daily`, `weekly`, `monthly`), `period_days`, `assignment_type`, `start_date`, and `userfields`.
+
+**List execution history**
+
+```bash
+curl -X GET "https://your-grocy-instance/api/objects/chores_log" \
+  -H "GROCY-API-KEY: your-api-key"
+```
+
+The `chores_log` entity is read-only — you cannot create or modify log entries directly through the generic API.
+
+See [Generic Entities](/api/generic-entities) for full documentation on filtering, pagination, and CRUD operations.

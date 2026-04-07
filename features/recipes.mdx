@@ -1,0 +1,135 @@
+---
+title: 'Recipes & meal plan'
+description: 'Manage your recipes and plan your weekly meals'
+keywords: ['recipes', 'meal plan', 'ingredients', 'cooking', 'fulfillment']
+---
+
+## Overview
+
+The recipes page (`/recipes`) lists all your recipes and shows how many servings of each you can make right now based on what's in stock. This fulfillment view lets you quickly answer "what can I cook tonight?" without mentally checking your pantry.
+
+The overview is split into two panels (configurable to be side by side):
+
+- **Left panel** — the list of recipes with fulfillment indicators
+- **Right panel** — the currently selected recipe with its ingredients, amounts in stock, and what's missing
+
+## Recipe fulfillment
+
+For each recipe, Grocy calculates fulfillment — how many servings you can make given your current stock:
+
+- A green indicator means you have everything you need for at least one serving
+- A partial indicator shows you can make some but not all servings of the configured recipe amount
+- A red indicator means you're missing one or more required ingredients
+
+The fulfillment calculation accounts for:
+
+- The amount of each ingredient currently in stock
+- The quantity unit conversions defined for each product
+- Nested sub-recipes (recipes that include other recipes as components)
+
+You can also query fulfillment via the API:
+
+```http
+GET /api/recipes/{recipeId}/fulfillment
+GET /api/recipes/fulfillment
+```
+
+## Recipe detail
+
+Selecting a recipe shows:
+
+- **Ingredients list** — each ingredient with the required amount, the amount you have in stock, and how much is missing
+- **Total cost** — if prices are tracked, the estimated cost to prepare the recipe
+- **Total calories** — if energy values are set on products
+
+<Tip>
+  Enable **Show ingredient checkbox** in your user settings to add a checkbox next to each ingredient. Use this to tick off ingredients as you prepare a recipe.
+</Tip>
+
+## Adding missing ingredients to the shopping list
+
+If you can't make a recipe because you're missing ingredients, click **Add missing ingredients to shopping list**. Grocy adds every ingredient you don't have (or don't have enough of) to your shopping list.
+
+This also works via the API:
+
+```http
+POST /api/recipes/{recipeId}/add-not-fulfilled-products-to-shoppinglist
+```
+
+## Consuming a recipe
+
+When you cook a recipe, use the **Consume** action to automatically remove all ingredients from stock in the correct amounts.
+
+```http
+POST /api/recipes/{recipeId}/consume
+```
+
+Grocy deducts each ingredient from stock using the same FIFO logic as a regular consume transaction. The stock journal records each individual deduction.
+
+## Creating and editing recipes
+
+Navigate to `/recipe/new` to create a recipe or click any recipe in the list to edit it. Each recipe has:
+
+| Field | Description |
+|---|---|
+| **Name** | The recipe name |
+| **Description** | Free-text description or instructions |
+| **Servings** | The number of servings the recipe makes |
+| **Picture** | An optional image for the recipe |
+| **Desired servings** | The target serving count used for fulfillment calculations |
+
+Add ingredients via the **Add ingredient** action on the recipe edit form. Each ingredient position has:
+
+- Product
+- Amount
+- Quantity unit
+- Optional note
+- "Only check stock for fulfillment" toggle — counts the ingredient for fulfillment but doesn't consume it when you book the recipe
+- "Variable amount" toggle — marks the amount as flexible (e.g. "to taste")
+
+You can also nest other recipes as components. Grocy resolves nested recipe ingredients recursively when calculating fulfillment.
+
+## Meal plan
+
+The meal plan (`/mealplan`) is a weekly calendar view showing what you plan to cook each day.
+
+<Steps>
+  <Step title="Open the meal plan">
+    Navigate to **Recipes** → **Meal plan**.
+  </Step>
+  <Step title="Add a recipe to a day">
+    Click any day in the calendar and select a recipe (or a standalone product) to add it to that day.
+  </Step>
+  <Step title="Organize with sections">
+    Use meal plan sections (e.g. "Breakfast", "Lunch", "Dinner") to organize entries within a day. Manage sections at `/mealplansections`.
+  </Step>
+  <Step title="Review the shopping summary">
+    The meal plan page shows a summary of all ingredients needed for the planned meals. You can add missing ingredients to the shopping list directly from here.
+  </Step>
+</Steps>
+
+<Note>
+  Meal plan requires `FEATURE_FLAG_RECIPES_MEALPLAN` to be enabled (default: `true`). The start day of the meal plan week is controlled by the `MEAL_PLAN_FIRST_DAY_OF_WEEK` setting, which defaults to the value of `CALENDAR_FIRST_DAY_OF_WEEK`. Set it to `-1` to always start from today.
+</Note>
+
+## Recipe Grocycode
+
+Each recipe has a Grocycode — a 1D or 2D barcode that identifies the recipe. Access it at `/recipe/{recipeId}/grocycode`. Scan the code with a barcode reader to quickly navigate to that recipe in the Grocy UI.
+
+## Copying a recipe
+
+You can duplicate an existing recipe via the API:
+
+```http
+POST /api/recipes/{recipeId}/copy
+```
+
+This creates a full copy including all ingredient positions, which you can then rename and modify independently.
+
+## User settings reference
+
+| Setting | Default | Description |
+|---|---|---|
+| `recipes_show_list_side_by_side` | `true` | Show the recipe list and detail panel next to each other |
+| `recipes_show_ingredient_checkbox` | `false` | Show checkboxes next to ingredients |
+| `recipe_ingredients_group_by_product_group` | `false` | Group recipe ingredients by product group |

@@ -1,0 +1,132 @@
+---
+title: "Barcode Scanning"
+description: "Use a USB scanner or device camera to scan barcodes in Grocy"
+keywords: ["barcode", "scanning", "USB scanner", "camera", "ZXing", "Open Food Facts", "grocycode"]
+---
+
+Grocy supports barcode scanning in several ways: a wired USB scanner, your device camera, or lookup against external product databases. Any field with a barcode icon accepts scanned input.
+
+## USB barcode scanners
+
+A USB barcode laser scanner is the most reliable option for Grocy. It works in any lighting condition, reads from any angle, and is significantly faster than camera scanning.
+
+<Tip>
+  A cheap USB barcode laser scanner is the recommended choice. They plug in via USB and appear to the operating system as a keyboard, so no driver installation is required.
+</Tip>
+
+For the best experience, configure your scanner to:
+
+1. **Prefix** every barcode with a character that never appears in a product name — for example `$`. This prevents Grocy from confusing partial input with real search terms.
+2. **Suffix** every scan with a `TAB` keystroke. This moves focus to the next field or submits the current one automatically.
+
+Most USB scanners expose these options via programming barcodes in their manual.
+
+## Camera scanning
+
+Grocy supports scanning barcodes directly from your device camera using [ZXing](https://github.com/zxing-js/library). All image processing happens in the browser — no frames are sent to the server.
+
+To scan with the camera, click the camera icon on the right side of any barcode input field.
+
+<Warning>
+  Camera scanning requires Grocy to be served over HTTPS. Browsers block camera access on plain HTTP connections.
+</Warning>
+
+Two feature flags control camera scanning behaviour:
+
+| Setting | Default | Description |
+|---|---|---|
+| `FEATURE_FLAG_DISABLE_BROWSER_BARCODE_CAMERA_SCANNING` | `false` | Set to `true` to hide the camera icon entirely |
+| `FEATURE_FLAG_AUTO_TORCH_ON_WITH_CAMERA` | `true` | Automatically switch on the device torch when opening the scanner |
+
+Configure these in `data/config.php`:
+
+```php data/config.php
+Setting('FEATURE_FLAG_DISABLE_BROWSER_BARCODE_CAMERA_SCANNING', false);
+Setting('FEATURE_FLAG_AUTO_TORCH_ON_WITH_CAMERA', true);
+```
+
+## External barcode lookup
+
+When you scan or enter a barcode that Grocy doesn't recognise, the product picker shows an **External barcode lookup** dialog. Grocy calls the configured plugin to fetch product details from an external source and pre-fills the new product form.
+
+The default plugin queries [Open Food Facts](https://world.openfoodfacts.org/):
+
+```php data/config.php
+Setting('STOCK_BARCODE_LOOKUP_PLUGIN', 'OpenFoodFactsBarcodeLookupPlugin');
+```
+
+Set this to an empty string to disable external lookups entirely:
+
+```php data/config.php
+Setting('STOCK_BARCODE_LOOKUP_PLUGIN', '');
+```
+
+### API endpoint
+
+You can also trigger a lookup directly via the REST API:
+
+```
+GET /api/stock/barcodes/external-lookup/{barcode}
+```
+
+Adding `?add=true` to the request automatically adds the looked-up product to the database and returns its new product ID:
+
+```
+GET /api/stock/barcodes/external-lookup/5000169013519?add=true
+```
+
+See the [Barcode Lookup Plugins](/customization/plugins) page to learn how to build a plugin for a different product database.
+
+## Grocycode
+
+Grocycode is Grocy's internal barcode format for referencing entities like products, chores, and batteries. You can print Grocycodes onto labels and scan them anywhere Grocy expects a barcode.
+
+### Format
+
+A Grocycode is a colon-separated string with at least three parts:
+
+```
+grcy:<entity>:<id>[:<extra>]
+```
+
+| Part | Description |
+|---|---|
+| `grcy` | Fixed magic prefix |
+| `<entity>` | Entity type identifier (see table below) |
+| `<id>` | Numeric object ID |
+| `<extra>` | Optional extra data (depends on entity type) |
+
+### Entity types
+
+| Identifier | Entity |
+|---|---|
+| `p` | Product |
+| `b` | Battery |
+| `c` | Chore |
+| `r` | Recipe |
+
+### Examples
+
+| Grocycode | Meaning |
+|---|---|
+| `grcy:p:13` | Product with ID 13 |
+| `grcy:p:13:60bf8b5244b04` | Specific stock entry for product ID 13 |
+| `grcy:b:7` | Battery with ID 7 |
+| `grcy:c:2` | Chore with ID 2 |
+
+Product Grocycodes can optionally include a stock entry ID as extra data. This lets you reference a specific item in stock rather than the product in general.
+
+### Visual encoding
+
+Grocy encodes Grocycodes as either a **DataMatrix** 2D barcode or a **Code128** 1D barcode. You control which format is used with the `GROCYCODE_TYPE` setting:
+
+```php data/config.php
+// "2D" for DataMatrix (default), "1D" for Code128
+Setting('GROCYCODE_TYPE', '2D');
+```
+
+DataMatrix is the default because it encodes the same data in less space and is easier for 2D scanners to read on curved or non-flat surfaces. Code128 is a conventional 1D barcode readable by any standard laser scanner.
+
+<Note>
+  If you use a USB laser scanner to read Grocycodes, make sure it supports 2D scanning, or switch to `GROCYCODE_TYPE = '1D'`. Used 2D scanners are available on sites like eBay for around €45.
+</Note>

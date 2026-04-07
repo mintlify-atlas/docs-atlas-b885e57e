@@ -1,0 +1,357 @@
+---
+title: "Configuration"
+description: "Customizing Grocy via data/config.php"
+---
+
+## How configuration works
+
+Grocy reads its settings from `data/config.php`. You create this file by copying `config-dist.php`:
+
+```bash
+cp config-dist.php data/config.php
+```
+
+Any setting not defined in `data/config.php` falls back to the default value declared in `config-dist.php`.
+
+## Overriding settings
+
+You have three ways to override a setting, applied in priority order:
+
+1. **`.txt` file in `data/settingoverrides/`** — Create a file named `<SettingName>.txt` (for example, `BASE_URL.txt`). The file's content is used as the setting value. This method has the highest priority.
+2. **Environment variable with a `GROCY_` prefix** — For example, set `GROCY_BASE_URL` in your environment. Useful for Docker and container deployments.
+3. **`data/config.php`** — The standard config file. Lowest priority.
+
+<Note>
+  The override files in `data/settingoverrides/` are the same mechanism used by [Grocy Desktop](https://github.com/grocy/grocy-desktop) for embedded mode.
+</Note>
+
+---
+
+## Settings reference
+
+<AccordionGroup>
+
+  <Accordion title="General">
+
+    **`MODE`** — `"production"` (default) | `"dev"` | `"demo"` | `"prerelease"`
+
+    Controls the application mode. Any value other than `"production"` disables authentication and generates demo data during database migrations. To skip demo data generation, append `?nodemodata` to the URL.
+
+    ```php
+    Setting('MODE', 'production');
+    ```
+
+    ---
+
+    **`DEFAULT_LOCALE`** — string, default `"en"`
+
+    The locale directory name from `/localization/` to use as the default language (for example, `"en"` or `"de"`). Individual users can override this in their own user settings.
+
+    ```php
+    Setting('DEFAULT_LOCALE', 'en');
+    ```
+
+    ---
+
+    **`CALENDAR_FIRST_DAY_OF_WEEK`** — integer or empty string, default `""`
+
+    The first day of the week for calendar views. Leave empty to use the locale default. `0` = Sunday, `1` = Monday, and so on.
+
+    ```php
+    Setting('CALENDAR_FIRST_DAY_OF_WEEK', '');
+    ```
+
+    ---
+
+    **`CALENDAR_SHOW_WEEK_OF_YEAR`** — boolean, default `true`
+
+    Whether calendar views show week numbers.
+
+    ```php
+    Setting('CALENDAR_SHOW_WEEK_OF_YEAR', true);
+    ```
+
+    ---
+
+    **`MEAL_PLAN_FIRST_DAY_OF_WEEK`** — integer or empty string, default `""`
+
+    The start day for the weekly meal plan view. Leave empty to inherit `CALENDAR_FIRST_DAY_OF_WEEK`. Set to `-1` to dynamically start the week on today.
+
+    ```php
+    Setting('MEAL_PLAN_FIRST_DAY_OF_WEEK', '');
+    ```
+
+    ---
+
+    **`CURRENCY`** — ISO 4217 currency code, default `"USD"`
+
+    Used to format all money values. Grocy does not perform currency conversions — this setting is display-only.
+
+    ```php
+    Setting('CURRENCY', 'USD');
+    ```
+
+    ---
+
+    **`ENERGY_UNIT`** — string, default `"kcal"`
+
+    The unit label used when displaying energy values (for example, `"kcal"` or `"kJ"`). Display-only.
+
+    ```php
+    Setting('ENERGY_UNIT', 'kcal');
+    ```
+
+  </Accordion>
+
+  <Accordion title="URL settings">
+
+    **`BASE_PATH`** — string, default `""`
+
+    Set this when running Grocy in a subdirectory. It must be the path segment after the document root.
+
+    ```php
+    // With URL rewriting:   https://example.com/grocy  =>  BASE_PATH = /grocy
+    // Without URL rewriting: https://example.com/grocy/public/index.php/  =>  BASE_PATH = /grocy/public/index.php
+    Setting('BASE_PATH', '');
+    ```
+
+    ---
+
+    **`BASE_URL`** — string, default `"/"`
+
+    The base URL of your installation. Use `"/"` when Grocy runs at the root of a domain. Use the full subdirectory URL otherwise.
+
+    ```php
+    Setting('BASE_URL', '/');
+    ```
+
+    ---
+
+    **`DISABLE_URL_REWRITING`** — boolean, default `false`
+
+    Set to `true` if your web server does not support URL rewriting (for example, a basic Nginx config without a `try_files` directive).
+
+    ```php
+    Setting('DISABLE_URL_REWRITING', false);
+    ```
+
+  </Accordion>
+
+  <Accordion title="Entry page">
+
+    **`ENTRY_PAGE`** — string, default `"stock"`
+
+    The page shown after login. Must be one of: `stock`, `shoppinglist`, `recipes`, `chores`, `tasks`, `batteries`, `equipment`, `calendar`, `mealplan`.
+
+    ```php
+    Setting('ENTRY_PAGE', 'stock');
+    ```
+
+  </Accordion>
+
+  <Accordion title="Authentication">
+
+    **`DISABLE_AUTH`** — boolean, default `false`
+
+    Set to `true` to disable the login screen entirely. Grocy will use the first existing user for all user context.
+
+    ```php
+    Setting('DISABLE_AUTH', false);
+    ```
+
+    ---
+
+    **`AUTH_CLASS`** — string, default `"Grocy\Middleware\DefaultAuthMiddleware"`
+
+    The authentication middleware class. Built-in options:
+
+    | Value | Description |
+    |---|---|
+    | `Grocy\Middleware\DefaultAuthMiddleware` | Standard username/password login |
+    | `Grocy\Middleware\ReverseProxyAuthMiddleware` | Reads the username from an HTTP header set by a reverse proxy |
+
+    You can also provide any custom class that implements `Grocy\Middleware\AuthMiddleware`.
+
+    ```php
+    Setting('AUTH_CLASS', 'Grocy\Middleware\DefaultAuthMiddleware');
+    ```
+
+    ---
+
+    **Reverse proxy options** (used when `AUTH_CLASS` is `ReverseProxyAuthMiddleware`):
+
+    ```php
+    Setting('REVERSE_PROXY_AUTH_HEADER', 'REMOTE_USER'); // HTTP header name containing the username
+    Setting('REVERSE_PROXY_AUTH_USE_ENV', false);         // Set true to read username from environment variable instead
+    ```
+
+    ---
+
+    **LDAP options** (used when `AUTH_CLASS` is `LdapAuthMiddleware`):
+
+    ```php
+    Setting('LDAP_ADDRESS', '');      // e.g. "ldap://vm-dc2019.local.berrnd.net"
+    Setting('LDAP_BASE_DN', '');      // e.g. "DC=local,DC=berrnd,DC=net"
+    Setting('LDAP_BIND_DN', '');      // e.g. "CN=grocy_bind_account,OU=service_accounts,DC=local,DC=berrnd,DC=net"
+    Setting('LDAP_BIND_PW', '');      // Password for the bind account
+    Setting('LDAP_USER_FILTER', '');  // e.g. "(OU=grocy_users)"
+    Setting('LDAP_UID_ATTR', '');     // Windows AD: "sAMAccountName", OpenLDAP: "uid", GLAuth: "cn"
+    ```
+
+  </Accordion>
+
+  <Accordion title="Barcode lookup">
+
+    **`STOCK_BARCODE_LOOKUP_PLUGIN`** — string, default `"OpenFoodFactsBarcodeLookupPlugin"`
+
+    The plugin used for external barcode lookups. Must be the filename (without `.php` extension) of a plugin in `/plugins/` (built-in) or `/data/plugins/` (user-defined). Leave empty to disable external barcode lookups.
+
+    The included `OpenFoodFactsBarcodeLookupPlugin` queries [Open Food Facts](https://world.openfoodfacts.org/) by default. See `plugins/DemoBarcodeLookupPlugin.php` for a commented example if you want to build your own.
+
+    ```php
+    Setting('STOCK_BARCODE_LOOKUP_PLUGIN', 'OpenFoodFactsBarcodeLookupPlugin');
+    ```
+
+  </Accordion>
+
+  <Accordion title="Label printer">
+
+    **`LABEL_PRINTER_WEBHOOK`** — string, default `""`
+
+    The URI that Grocy POSTs to when asked to print a label. Leave empty to disable label printing.
+
+    ```php
+    Setting('LABEL_PRINTER_WEBHOOK', '');
+    Setting('LABEL_PRINTER_RUN_SERVER', true);  // Call webhook server-side (true) or client-side (false)
+    Setting('LABEL_PRINTER_PARAMS', ['font_family' => 'Source Sans Pro (Regular)']); // Additional parameters for the webhook
+    Setting('LABEL_PRINTER_HOOK_JSON', true);   // true = JSON body, false = POST form variables
+    ```
+
+    <Note>
+      Label printer support is disabled by default. Enable it by setting `FEATURE_FLAG_LABEL_PRINTER` to `true`.
+    </Note>
+
+  </Accordion>
+
+  <Accordion title="Thermal printer">
+
+    Grocy supports ESC/POS-compatible receipt printers via [mike42/escpos-php](https://github.com/mike42/escpos-php).
+
+    ```php
+    Setting('TPRINTER_IS_NETWORK_PRINTER', false);     // true for a network printer, false for a locally attached printer
+    Setting('TPRINTER_PRINT_QUANTITY_NAME', true);     // Print quantity unit names on shopping list printouts
+    Setting('TPRINTER_PRINT_NOTES', true);             // Print item notes on shopping list printouts
+    Setting('TPRINTER_IP', '127.0.0.1');               // IP address (network printers only)
+    Setting('TPRINTER_PORT', 9100);                    // Port (network printers only)
+    Setting('TPRINTER_CONNECTOR', '/dev/usb/lp0');     // Device path (local printers only)
+    ```
+
+    On Linux, make sure the web server user has write permission to the printer device:
+
+    ```bash
+    usermod -a -G lp www-data
+    ```
+
+    <Note>
+      Thermal printer support is disabled by default. Enable it by setting `FEATURE_FLAG_THERMAL_PRINTER` to `true`.
+    </Note>
+
+  </Accordion>
+
+  <Accordion title="Feature flags">
+
+    Feature flags let you hide major sections of the UI that you don't use. Set any flag to `false` to disable the corresponding feature.
+
+    **Main features:**
+
+    ```php
+    Setting('FEATURE_FLAG_STOCK', true);
+    Setting('FEATURE_FLAG_SHOPPINGLIST', true);
+    Setting('FEATURE_FLAG_RECIPES', true);
+    Setting('FEATURE_FLAG_CHORES', true);
+    Setting('FEATURE_FLAG_TASKS', true);
+    Setting('FEATURE_FLAG_BATTERIES', true);
+    Setting('FEATURE_FLAG_EQUIPMENT', true);
+    Setting('FEATURE_FLAG_CALENDAR', true);
+    Setting('FEATURE_FLAG_LABEL_PRINTER', false);
+    ```
+
+    **Sub-features:**
+
+    ```php
+    Setting('FEATURE_FLAG_STOCK_PRICE_TRACKING', true);
+    Setting('FEATURE_FLAG_STOCK_LOCATION_TRACKING', true);
+    Setting('FEATURE_FLAG_STOCK_BEST_BEFORE_DATE_TRACKING', true);
+    Setting('FEATURE_FLAG_STOCK_PRODUCT_OPENED_TRACKING', true);
+    Setting('FEATURE_FLAG_STOCK_PRODUCT_FREEZING', true);
+    Setting('FEATURE_FLAG_STOCK_BEST_BEFORE_DATE_FIELD_NUMBER_PAD', true);
+    Setting('FEATURE_FLAG_SHOPPINGLIST_MULTIPLE_LISTS', true);
+    Setting('FEATURE_FLAG_RECIPES_MEALPLAN', true);
+    Setting('FEATURE_FLAG_CHORES_ASSIGNMENTS', true);
+    Setting('FEATURE_FLAG_THERMAL_PRINTER', false);
+    ```
+
+    **Camera and barcode scanning:**
+
+    ```php
+    Setting('FEATURE_FLAG_DISABLE_BROWSER_BARCODE_CAMERA_SCANNING', false); // Set true to disable camera-based scanning
+    Setting('FEATURE_FLAG_AUTO_TORCH_ON_WITH_CAMERA', true);                 // Auto-enable torch when camera is active
+    ```
+
+  </Accordion>
+
+  <Accordion title="Default user settings">
+
+    These settings define the defaults for new users. Each user can override them individually from the user settings page.
+
+    **Night mode:**
+
+    ```php
+    DefaultUserSetting('night_mode', 'follow-system'); // "on", "off", or "follow-system"
+    DefaultUserSetting('auto_night_mode_enabled', false);
+    DefaultUserSetting('auto_night_mode_time_range_from', '20:00');
+    DefaultUserSetting('auto_night_mode_time_range_to', '07:00');
+    DefaultUserSetting('auto_night_mode_time_range_goes_over_midnight', true);
+    ```
+
+    **General UI:**
+
+    ```php
+    DefaultUserSetting('auto_reload_on_db_change', false);       // Reload page on external DB change
+    DefaultUserSetting('show_clock_in_header', false);           // Show clock next to the logo
+    DefaultUserSetting('keep_screen_on', false);                 // Prevent screen from sleeping
+    ```
+
+    **Stock:**
+
+    ```php
+    DefaultUserSetting('stock_due_soon_days', 5);                // Days before expiry to show "expiring soon"
+    DefaultUserSetting('stock_default_purchase_amount', 0);      // Default amount on the purchase page
+    DefaultUserSetting('stock_default_consume_amount', 1);       // Default amount on the consume page
+    DefaultUserSetting('stock_decimal_places_amounts', 4);       // Decimal places for amounts
+    DefaultUserSetting('stock_decimal_places_prices_input', 2);  // Decimal places for price input
+    DefaultUserSetting('stock_decimal_places_prices_display', 2); // Decimal places for price display
+    ```
+
+    **Shopping list:**
+
+    ```php
+    DefaultUserSetting('shopping_list_to_stock_workflow_auto_submit_when_prefilled', false);
+    DefaultUserSetting('shopping_list_show_calendar', false);
+    DefaultUserSetting('shopping_list_round_up', false);
+    DefaultUserSetting('shopping_list_auto_add_below_min_stock_amount', false);
+    ```
+
+    **Calendar colors:**
+
+    ```php
+    DefaultUserSetting('calendar_color_products', '#007bff');
+    DefaultUserSetting('calendar_color_tasks', '#28a745');
+    DefaultUserSetting('calendar_color_chores', '#ffc107');
+    DefaultUserSetting('calendar_color_batteries', '#17a2b8');
+    DefaultUserSetting('calendar_color_meal_plan', '#6c757d');
+    ```
+
+  </Accordion>
+
+</AccordionGroup>

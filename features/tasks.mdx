@@ -1,0 +1,69 @@
+---
+title: 'Tasks'
+description: 'One-off to-do items with due dates and categories'
+keywords: ['tasks', 'to-do', 'due date', 'categories', 'one-off']
+---
+
+## Overview
+
+Tasks are one-off to-do items — things that need to happen once rather than on a recurring schedule. Use tasks for anything that doesn't fit the chores model: replacing a lightbulb, calling the plumber, or filing documents.
+
+The tasks overview (`/tasks`) shows all open tasks ordered by name, with visual indicators for:
+
+- **Overdue** — the due date has passed
+- **Due today** — the due date is today
+- **Due soon** — the due date falls within your configured "due soon" window (default: 5 days)
+
+Tasks without a due date are shown without any indicator.
+
+<Note>
+  **Tasks vs. chores** — use tasks for things that happen once, and chores for things that repeat on a schedule. A chore recalculates its next due date every time you track it; a completed task is simply marked done and disappears from the open list.
+</Note>
+
+## Creating a task
+
+Navigate to **Tasks** → **Add task** or go to `/task/new`.
+
+| Field | Description |
+|---|---|
+| **Name** | The task name |
+| **Due date** | Optional. When the task needs to be done by. Accepts all standard [date shorthands](/features/stock#date-input-shorthands). |
+| **Category** | Optional. Assign the task to a category for filtering and organisation. |
+| **Assigned to** | Optional. Assign the task to a specific user. |
+| **Description** | Optional free-text field for additional details or context. |
+
+## Task categories
+
+Task categories help you organise tasks by area (e.g. "Home", "Garden", "Admin"). Manage categories at `/taskcategories`.
+
+Each category just has a name. Once created, you can filter the tasks overview by category to focus on a specific area.
+
+## Completing and undoing tasks
+
+<Steps>
+  <Step title="Mark as done">
+    Click the **Done** button on any task in the overview. Grocy marks the task as complete and removes it from the default open-tasks view.
+  </Step>
+  <Step title="View completed tasks">
+    Add `?include_done` to the tasks URL (`/tasks?include_done`) to show completed tasks alongside open ones.
+  </Step>
+  <Step title="Undo a completion">
+    Use the **Undo** action on a completed task to reopen it. This is available via the API at `POST /api/tasks/{taskId}/undo`.
+  </Step>
+</Steps>
+
+## API
+
+You can manage tasks programmatically:
+
+```http
+GET    /api/tasks               # List all open tasks
+POST   /api/tasks/{taskId}/complete  # Mark a task as done
+POST   /api/tasks/{taskId}/undo      # Reopen a completed task
+```
+
+## User settings reference
+
+| Setting | Default | Description |
+|---|---|---|
+| `tasks_due_soon_days` | `5` | Days ahead that counts as "due soon" |

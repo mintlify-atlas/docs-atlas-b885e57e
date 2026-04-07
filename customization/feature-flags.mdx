@@ -1,0 +1,77 @@
+---
+title: "Feature Flags"
+description: "Enable or disable Grocy features to match your household's needs"
+keywords: ["feature flags", "customization", "configuration", "disable features"]
+---
+
+Feature flags let you hide the parts of Grocy you don't use, keeping the UI focused on what matters to your household. Set any flag to `false` in `data/config.php` to remove the corresponding menu items and UI elements.
+
+<Note>
+  Setting a feature flag to `false` only hides the UI — it does not delete any data associated with that feature.
+</Note>
+
+## Major feature flags
+
+These flags control entire feature areas. Disabling one removes it from the navigation entirely.
+
+| Setting | Default | Description |
+|---|---|---|
+| `FEATURE_FLAG_STOCK` | `true` | Stock management — track products, quantities, and expiry dates |
+| `FEATURE_FLAG_SHOPPINGLIST` | `true` | Shopping list — build and manage lists for your shopping trips |
+| `FEATURE_FLAG_RECIPES` | `true` | Recipes — store recipes and check what you can cook from stock |
+| `FEATURE_FLAG_CHORES` | `true` | Chores — schedule and track recurring household tasks |
+| `FEATURE_FLAG_TASKS` | `true` | Tasks — one-off to-do items with due dates |
+| `FEATURE_FLAG_BATTERIES` | `true` | Batteries — track which batteries are in which devices |
+| `FEATURE_FLAG_EQUIPMENT` | `true` | Equipment — track household equipment and maintenance |
+| `FEATURE_FLAG_CALENDAR` | `true` | Calendar — view upcoming due dates across all features |
+| `FEATURE_FLAG_LABEL_PRINTER` | `false` | Label printer — print product and stock entry labels via webhook |
+
+## Sub feature flags
+
+These flags control specific capabilities within a major feature area. The parent feature flag must be enabled for sub flags to have any effect.
+
+| Setting | Default | Description |
+|---|---|---|
+| `FEATURE_FLAG_STOCK_PRICE_TRACKING` | `true` | Track purchase prices for products |
+| `FEATURE_FLAG_STOCK_LOCATION_TRACKING` | `true` | Track which location each product is stored in |
+| `FEATURE_FLAG_STOCK_BEST_BEFORE_DATE_TRACKING` | `true` | Track best before / expiry dates for stock entries |
+| `FEATURE_FLAG_STOCK_PRODUCT_OPENED_TRACKING` | `true` | Track when a product has been opened |
+| `FEATURE_FLAG_STOCK_PRODUCT_FREEZING` | `true` | Track products that are in the freezer |
+| `FEATURE_FLAG_STOCK_BEST_BEFORE_DATE_FIELD_NUMBER_PAD` | `true` | Show a number pad for best before date fields on supported mobile browsers |
+| `FEATURE_FLAG_SHOPPINGLIST_MULTIPLE_LISTS` | `true` | Support for more than one shopping list |
+| `FEATURE_FLAG_RECIPES_MEALPLAN` | `true` | Meal plan — schedule recipes across the week |
+| `FEATURE_FLAG_CHORES_ASSIGNMENTS` | `true` | Assign chores to specific users |
+| `FEATURE_FLAG_THERMAL_PRINTER` | `false` | Thermal (ESC/POS) printer support for shopping lists |
+
+## Barcode camera settings
+
+These flags control how barcode scanning via the device camera behaves.
+
+| Setting | Default | Description |
+|---|---|---|
+| `FEATURE_FLAG_DISABLE_BROWSER_BARCODE_CAMERA_SCANNING` | `false` | Set to `true` to disable the camera barcode scanning button entirely |
+| `FEATURE_FLAG_AUTO_TORCH_ON_WITH_CAMERA` | `true` | Automatically enable the device torch when opening the camera scanner |
+
+## Custom CSS and JavaScript
+
+You can inject your own CSS or JavaScript into every page without modifying the application itself.
+
+| File | Injected location | Purpose |
+|---|---|---|
+| `data/custom_css.html` | Before `</head>` on every page | Override styles, add custom fonts, or adjust layout |
+| `data/custom_js.html` | Before `</body>` on every page | Add analytics, integrations, or UI enhancements |
+
+Create either file in your `data/` directory and Grocy will include its contents automatically. For example, to add a custom stylesheet:
+
+```html data/custom_css.html
+<link rel="stylesheet" href="https://example.com/my-grocy-theme.css">
+<style>
+  :root {
+    --brand-color: #2e7d32;
+  }
+</style>
+```
+
+<Tip>
+  Use `custom_css.html` to tweak colours, spacing, or font choices without touching the application source code. Your changes survive application updates as long as your `data/` directory is preserved.
+</Tip>

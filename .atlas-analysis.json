@@ -1,0 +1,127 @@
+{
+  "projectType": "saas",
+  "projectName": "Grocy",
+  "projectDescription": "A web-based self-hosted groceries and household management solution that helps you track stock, shopping lists, recipes, chores, tasks, and more.",
+  "theme": "almond",
+  "primaryColor": "#347cb4",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "configuration",
+              "updating"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/stock",
+              "features/shopping-list",
+              "features/recipes",
+              "features/chores",
+              "features/tasks",
+              "features/batteries",
+              "features/calendar"
+            ]
+          },
+          {
+            "group": "Customization",
+            "pages": [
+              "customization/feature-flags",
+              "customization/barcode-scanning",
+              "customization/plugins",
+              "customization/label-printing"
+            ]
+          },
+          {
+            "group": "Administration",
+            "pages": [
+              "administration/authentication",
+              "administration/users",
+              "administration/localization"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/system",
+              "api/stock",
+              "api/shopping-list",
+              "api/recipes",
+              "api/chores",
+              "api/tasks",
+              "api/batteries",
+              "api/generic-entities"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Stock management with expiry date and location tracking",
+    "Smart shopping list with automatic restocking",
+    "Recipe management and meal planning",
+    "Household chores scheduling and tracking",
+    "Task management with due dates",
+    "Battery charge cycle tracking",
+    "Unified calendar view for all due items",
+    "REST API for third-party integrations",
+    "Barcode scanning (USB scanner or camera)",
+    "External barcode lookup via Open Food Facts",
+    "Label printing via webhook",
+    "Multi-user support with permissions",
+    "Fully localizable (70+ languages)",
+    "Installable as PWA",
+    "Docker support"
+  ],
+  "publicApiSurface": [
+    "GET /api/system/info",
+    "GET /api/system/config",
+    "GET /api/stock",
+    "POST /api/stock/products/{productId}/add",
+    "POST /api/stock/products/{productId}/consume",
+    "POST /api/stock/products/{productId}/transfer",
+    "POST /api/stock/products/{productId}/inventory",
+    "POST /api/stock/products/{productId}/open",
+    "GET /api/stock/products/{productId}/entries",
+    "GET /api/stock/products/by-barcode/{barcode}",
+    "POST /api/stock/shoppinglist/add-missing-products",
+    "POST /api/stock/shoppinglist/add-product",
+    "GET /api/recipes/{recipeId}/fulfillment",
+    "POST /api/recipes/{recipeId}/consume",
+    "GET /api/chores",
+    "POST /api/chores/{choreId}/execute",
+    "GET /api/tasks",
+    "POST /api/tasks/{taskId}/complete",
+    "GET /api/batteries",
+    "POST /api/batteries/{batteryId}/charge",
+    "GET /api/calendar/ical",
+    "GET /api/objects/{entity}",
+    "POST /api/objects/{entity}",
+    "PUT /api/objects/{entity}/{objectId}",
+    "DELETE /api/objects/{entity}/{objectId}",
+    "GET /api/users",
+    "GET /api/user/settings"
+  ]
+}

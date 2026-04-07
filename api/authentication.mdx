@@ -1,0 +1,88 @@
+---
+title: "API authentication"
+description: "Authenticate your API requests using API keys"
+---
+
+## API keys
+
+The primary authentication method for the Grocy API is an API key. Each key is associated with a specific user account and inherits that user's permissions.
+
+You manage API keys in the **Manage API keys** section of your Grocy instance:
+
+- List and revoke existing keys: `/manageapikeys`
+- Create a new key: `/manageapikeys/new`
+
+<Steps>
+  <Step title="Open API key management">
+    Navigate to `/manageapikeys` on your Grocy instance (for example, `https://your-grocy.example.com/manageapikeys`).
+  </Step>
+  <Step title="Create a new key">
+    Go to `/manageapikeys/new`. Grocy generates a new API key and associates it with your account. You can optionally add a description to identify the key's purpose.
+  </Step>
+  <Step title="Copy the key">
+    Copy the key immediately and store it securely. You will not be able to retrieve it again after leaving the page.
+  </Step>
+</Steps>
+
+## Passing the API key
+
+You can pass your API key in two ways: as an HTTP request header (recommended) or as a query parameter.
+
+<Tabs>
+  <Tab title="HTTP header (recommended)">
+    Add the `GROCY-API-KEY` header to your request:
+
+    ```bash
+    curl -H "GROCY-API-KEY: your-api-key-here" \
+      https://your-grocy.example.com/api/stock
+    ```
+
+    Using a header keeps the key out of server logs and browser history, which makes it the safer choice for most integrations.
+  </Tab>
+  <Tab title="Query parameter">
+    Append `GROCY-API-KEY` as a query parameter:
+
+    ```bash
+    curl "https://your-grocy.example.com/api/stock?GROCY-API-KEY=your-api-key-here"
+    ```
+
+    <Warning>
+      Query parameters are often recorded in server access logs and browser history. Only use this method when header-based authentication is not possible.
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Frontend requests
+
+Requests made from within the Grocy web UI are authenticated via a session cookie set at login. No API key is required for in-browser usage — the cookie is handled automatically by your browser.
+
+## Error responses
+
+If your API key is missing or invalid, the API returns a `401 Unauthorized` response:
+
+```json
+{
+  "description": "No API key provided or the provided API key is invalid"
+}
+```
+
+Check the following if you receive a `401`:
+
+- The key is copied correctly with no leading or trailing whitespace
+- The key has not been revoked in `/manageapikeys`
+- The header name is exactly `GROCY-API-KEY` (case-sensitive on some servers)
+
+## Demo instance
+
+The public demo at [demo.grocy.info](https://demo.grocy.info) has authentication disabled. You can make API requests without a real API key:
+
+```bash
+# The demo instance accepts any value (or no value) for the API key
+curl -H "GROCY-API-KEY: demo" https://demo.grocy.info/api/stock
+```
+
+You can also explore all endpoints interactively via the Swagger UI at [demo.grocy.info/api](https://demo.grocy.info/api) without any authentication setup.
+
+<Info>
+  Because authentication is disabled on the demo, changes made through the demo API affect the shared demo data and may be reset periodically.
+</Info>

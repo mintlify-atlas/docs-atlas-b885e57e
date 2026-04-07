@@ -1,0 +1,164 @@
+---
+title: "Label Printing"
+description: "Print product, stock entry, chore, battery, and recipe labels"
+keywords: ["label printing", "barcode labels", "thermal printer", "ESC/POS", "webhook", "brother ql"]
+---
+
+Grocy supports two approaches to label printing: a **webhook-based label printer** for any printing setup, and a **built-in thermal printer** integration for ESC/POS receipt printers.
+
+## Webhook-based label printing
+
+Grocy's primary label printing mechanism works by POSTing label data to a URL you configure. The target endpoint is responsible for laying out and printing the label. This decoupled approach means Grocy works with any printer that you can expose via a small HTTP server.
+
+### Enable label printing
+
+Set `FEATURE_FLAG_LABEL_PRINTER` to `true` in `data/config.php`:
+
+```php data/config.php
+Setting('FEATURE_FLAG_LABEL_PRINTER', true);
+```
+
+Once enabled, a print button appears on product, stock entry, chore, battery, and recipe pages.
+
+### Configure the webhook
+
+Set `LABEL_PRINTER_WEBHOOK` to the URL Grocy should POST to when a label is requested:
+
+```php data/config.php
+Setting('LABEL_PRINTER_WEBHOOK', 'http://192.168.1.50:8013/api/print_label');
+```
+
+### Webhook request format
+
+Every print action sends a POST request to the configured URL. The body contains label data as form-encoded parameters (or JSON, if configured):
+
+```http
+POST /your/printing/api/endpoint HTTP/1.1
+
+product=<productname>&grocycode=grcy:x:xxx&due_date=DD: 2021-06-09&...
+```
+
+If `LABEL_PRINTER_HOOK_JSON` is `true`, the same fields are sent as a JSON body instead.
+
+### Server-side vs client-side
+
+You can choose whether Grocy fires the webhook from the server or from the browser:
+
+| Setting | Value | Behaviour |
+|---|---|---|
+| `LABEL_PRINTER_RUN_SERVER` | `true` (default) | The Grocy server makes the POST request via GuzzleHttp (2-second timeout). Faster and more stable. |
+| `LABEL_PRINTER_RUN_SERVER` | `false` | The browser makes the POST request via AJAX. Use this when the Grocy server cannot reach your printer directly (e.g., Grocy is cloud-hosted but your printer is on a local network). |
+
+<Warning>
+  When `LABEL_PRINTER_RUN_SERVER` is `false`, the webhook URL and any extra parameters in `LABEL_PRINTER_PARAMS` are exposed to every browser client. Avoid putting sensitive values in those settings.
+</Warning>
+
+### Additional parameters
+
+Pass extra key-value pairs to your webhook endpoint with `LABEL_PRINTER_PARAMS`. These are merged into every request alongside the label data:
+
+```php data/config.php
+Setting('LABEL_PRINTER_PARAMS', ['font_family' => 'Source Sans Pro (Regular)']);
+```
+
+### Full webhook configuration example
+
+```php data/config.php
+Setting('FEATURE_FLAG_LABEL_PRINTER', true);
+Setting('LABEL_PRINTER_WEBHOOK', 'http://192.168.1.50:8013/api/print_label');
+Setting('LABEL_PRINTER_RUN_SERVER', true);
+Setting('LABEL_PRINTER_PARAMS', ['font_family' => 'Source Sans Pro (Regular)']);
+Setting('LABEL_PRINTER_HOOK_JSON', true);
+```
+
+### Reference implementation
+
+The webhook format was developed and tested against a **Brother QL-600** label printer with **DK-2205** endless 62mm label paper. A working webhook server is available as [a fork of brother\_ql\_web](https://github.com/mistressofjellyfish/brother_ql_web).
+
+## Thermal printer (ESC/POS)
+
+Grocy has built-in support for thermal receipt printers that speak the ESC/POS protocol. This is primarily used for printing shopping lists.
+
+### Enable the thermal printer
+
+```php data/config.php
+Setting('FEATURE_FLAG_THERMAL_PRINTER', true);
+```
+
+<Note>
+  The thermal printer feature uses the [escpos-php](https://github.com/mike42/escpos-php) library. Your printer must support the ESC/POS protocol.
+</Note>
+
+### Network vs local printer
+
+<Tabs>
+  <Tab title="Network printer">
+    Set `TPRINTER_IS_NETWORK_PRINTER` to `true` and provide the printer's IP address and port:
+
+    ```php data/config.php
+    Setting('TPRINTER_IS_NETWORK_PRINTER', true);
+    Setting('TPRINTER_IP', '192.168.1.100');
+    Setting('TPRINTER_PORT', 9100);
+    ```
+  </Tab>
+  <Tab title="Local (USB/serial) printer">
+    Set `TPRINTER_IS_NETWORK_PRINTER` to `false` and point `TPRINTER_CONNECTOR` at the device file:
+
+    ```php data/config.php
+    Setting('TPRINTER_IS_NETWORK_PRINTER', false);
+    Setting('TPRINTER_CONNECTOR', '/dev/usb/lp0');
+    ```
+
+    For USB printers on Linux, the device is usually `/dev/usb/lp0`. For serial printers, it may be `/dev/ttyS0`.
+
+    <Warning>
+      The user that runs your web server must have write access to the printer device. On Linux, add your web server user to the `lp` group:
+
+      ```bash
+      usermod -a -G lp www-data
+      ```
+    </Warning>
+  </Tab>
+</Tabs>
+
+### Shopping list print options
+
+Control what appears on printed shopping lists with these settings:
+
+| Setting | Default | Description |
+|---|---|---|
+| `TPRINTER_PRINT_QUANTITY_NAME` | `true` | Include quantity unit names on each line item |
+| `TPRINTER_PRINT_NOTES` | `true` | Include any notes attached to shopping list items |
+
+```php data/config.php
+Setting('TPRINTER_PRINT_QUANTITY_NAME', true);
+Setting('TPRINTER_PRINT_NOTES', true);
+```
+
+### Trigger printing via API
+
+Once the thermal printer is configured, you can trigger a shopping list print via the API:
+
+```bash
+curl -X GET "https://your-grocy-instance/api/print/shoppinglist/thermal?list_id=1" \
+  -H 'GROCY-API-KEY: your-api-key-here'
+```
+
+<ParamField query="list_id" type="integer">
+  The ID of the shopping list to print. When omitted, the default shopping list (ID `1`) is used.
+</ParamField>
+
+### Full thermal printer configuration example
+
+```php data/config.php
+Setting('FEATURE_FLAG_THERMAL_PRINTER', true);
+
+// Network printer
+Setting('TPRINTER_IS_NETWORK_PRINTER', true);
+Setting('TPRINTER_IP', '192.168.1.100');
+Setting('TPRINTER_PORT', 9100);
+
+// Shopping list options
+Setting('TPRINTER_PRINT_QUANTITY_NAME', true);
+Setting('TPRINTER_PRINT_NOTES', true);
+```

@@ -1,0 +1,78 @@
+---
+title: "Localization"
+description: "Set the language for Grocy and contribute translations"
+---
+
+Grocy is fully localizable. The default language is English (integrated directly into the codebase), and over 70 additional languages are maintained by the community on Transifex.
+
+## Setting the default language
+
+Set the site-wide default language in `data/config.php`:
+
+```php data/config.php
+Setting('DEFAULT_LOCALE', 'en');
+```
+
+The value must be a folder name from the `/localization` directory of your Grocy installation — for example, `'de'` for German, `'fr'` for French, or `'zh_CN'` for Simplified Chinese.
+
+<Note>
+  English is the fallback language built into the source code. Setting `DEFAULT_LOCALE` to `'en'` is equivalent to leaving it at the default.
+</Note>
+
+## Per-user language override
+
+Each user can choose their own language independently of the site default. Open **User settings** (`/usersettings`) and select a language from the dropdown. This setting overrides `DEFAULT_LOCALE` for that user only.
+
+## Available languages
+
+Grocy's translations are managed on [Transifex](https://explore.transifex.com/grocy/grocy/). A translation must reach at least **70% completion** on the [`strings` resource](https://app.transifex.com/grocy/grocy/strings/) to be bundled in releases.
+
+- **German** is always kept up to date by the project author.
+- All other languages are community-maintained.
+
+<Info>
+  If your language is below the 70% threshold, it still appears on the pre-release demo (see below) and can be used by downloading the translation files manually. It just won't be included in official release packages.
+</Info>
+
+## Pre-release demo with live translations
+
+The [pre-release demo](https://demo-prerelease.grocy.info) pulls translations from Transifex 10 minutes past every hour. Any translation that is at least 70% complete will appear there within about an hour of your contribution.
+
+This gives translators a near-instant preview of their work in a running Grocy instance without needing to set up a local environment.
+
+## Contributing translations
+
+<Steps>
+  <Step title="Create a Transifex account">
+    Sign up at [transifex.com](https://www.transifex.com) if you don't already have one.
+  </Step>
+  <Step title="Join the Grocy project">
+    Go to the [Grocy project on Transifex](https://explore.transifex.com/grocy/grocy/) and request to join your language team.
+  </Step>
+  <Step title="Translate the strings resource">
+    Open the [`strings` resource](https://app.transifex.com/grocy/grocy/strings/) and start translating. This is the main resource that determines inclusion in releases.
+  </Step>
+  <Step title="Preview your work">
+    Once your language reaches 70% completion, visit [demo-prerelease.grocy.info](https://demo-prerelease.grocy.info) and switch to your language in user settings to see how it looks.
+  </Step>
+</Steps>
+
+## RTL language support
+
+<Warning>
+  Right-to-left (RTL) languages such as Arabic and Hebrew are not yet supported. The Grocy UI does not adapt its layout for RTL text direction.
+</Warning>
+
+## Date and time format
+
+All date and time fields in Grocy use **ISO-8601 format** (`YYYY-MM-DD`) regardless of the selected locale. This applies to both display and input.
+
+Grocy also supports several input shorthands to speed up date entry:
+
+| Shorthand | Example | Result |
+| --- | --- | --- |
+| `MMDD` | `0517` | `2026-05-17` (next occurrence) |
+| `YYYYMMDD` | `20260417` | `2026-04-17` |
+| `YYYYMMe` or `YYYYMM+` | `202607e` | `2026-07-31` (end of month) |
+| `[+/-]n[d/m/y]` | `+1m` | Same day next month |
+| `x` | `x` | `2999-12-31` (never expires) |

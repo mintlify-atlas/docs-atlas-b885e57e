@@ -1,0 +1,190 @@
+---
+title: 'Stock management'
+description: 'Track your household inventory with expiry dates, locations, and quantities'
+keywords: ['stock', 'inventory', 'expiry', 'products', 'purchase', 'consume', 'transfer']
+---
+
+## Overview
+
+Stock management is the core of Grocy. You track every product in your household — what you have, how much, where it's stored, and when it expires. The stock overview shows all products currently in stock or below their minimum stock amount, with visual highlights for items that need your attention.
+
+From the stock overview you can:
+
+- See all products in stock, grouped or filtered by location or product group
+- Spot products expiring within your configured "due soon" window (default: 5 days)
+- Identify products that have already expired or gone past their best-before date
+- See products that have fallen below their minimum stock amount
+- Access quick actions to purchase, consume, or transfer any product
+
+<Note>
+  You can configure how many days count as "due soon" in your user settings under **Stock** → **Due soon days**.
+</Note>
+
+## Product settings
+
+Each product has a set of configuration fields that control how Grocy tracks and handles it:
+
+| Field | Description |
+|---|---|
+| **Name** | The product name shown throughout the UI |
+| **Location** | The default storage location for this product |
+| **Default best-before days** | When purchasing, the best-before date is pre-filled as today + this many days. Use `-1` for products that never expire. |
+| **Minimum stock amount** | If the current stock drops below this, the product is flagged and can be auto-added to the shopping list |
+| **Quick consume amount** | The amount removed when you use the quick-consume action |
+| **Product group** | Groups products for filtering and display |
+| **Quantity unit** | The unit used when purchasing and consuming (e.g. piece, gram, litre) |
+| **Default best-before days after opening** | When a product is marked as opened, the best-before date is updated to today + this value |
+| **Tare weight** | For products weighed with container — Grocy subtracts the tare automatically |
+
+## Date input shorthands
+
+All date fields in Grocy use the ISO-8601 format (`YYYY-MM-DD`). You can type these shorthands instead of a full date:
+
+| Shorthand | Expands to | Example |
+|---|---|---|
+| `MMDD` | The given day in the current year, or next year if that date has already passed | `0517` → `2026-05-17` |
+| `YYYYMMDD` | The full date in ISO-8601 notation | `20260417` → `2026-04-17` |
+| `YYYYMMe` or `YYYYMM+` | The last day of the given month | `202607e` → `2026-07-31` |
+| `+Nd` | Today plus N days | `+7d` → one week from today |
+| `+Nm` | Today plus N months | `+1m` → same day next month |
+| `+Ny` | Today plus N years | `+1y` → same day next year |
+| `-Nd` / `-Nm` / `-Ny` | Today minus N days/months/years | `-3d` → three days ago |
+| `x` | Never expires (`2999-12-31`) | `x` → no expiry |
+
+<Note>
+  `x` is the shorthand for "never expires" — it stores the date `2999-12-31`, which Grocy treats as no expiry date.
+</Note>
+
+You can also use arrow keys in any date field:
+
+- **Down / Up** — change date by 1 day
+- **Right / Left** — change date by 1 week
+- **Shift + Down / Up** — change date by 1 month
+- **Shift + Right / Left** — change date by 1 year
+
+## Purchasing
+
+The purchase page (`/purchase`) adds items to stock.
+
+<Steps>
+  <Step title="Navigate to Purchase">
+    Go to **Stock** → **Purchase** or use the quick action on the stock overview.
+  </Step>
+  <Step title="Select the product">
+    Type the product name or scan its barcode. If the product doesn't exist yet, you can add it in-place using the product picker.
+  </Step>
+  <Step title="Set the amount and best-before date">
+    Enter the quantity you're adding. The best-before date is pre-filled based on the product's default best-before days setting. Use any of the date shorthands for quick entry.
+  </Step>
+  <Step title="Set the location and price (optional)">
+    Choose which location to store it in and optionally record the price and the shopping location (store) where you bought it.
+  </Step>
+  <Step title="Submit">
+    Click **Purchase** to add the items to stock. The stock journal records the transaction.
+  </Step>
+</Steps>
+
+<Tip>
+  Enable **Scan mode** in user settings to continuously scan and add products without re-clicking the submit button.
+</Tip>
+
+## Consuming
+
+The consume page (`/consume`) removes items from stock.
+
+<Steps>
+  <Step title="Navigate to Consume">
+    Go to **Stock** → **Consume**, or use the quick-consume action directly from the stock overview.
+  </Step>
+  <Step title="Select the product and amount">
+    Enter the product name or scan it. The amount defaults to the product's quick consume amount (configurable per product), or to the user's default consume amount setting.
+  </Step>
+  <Step title="Choose spoiled (optional)">
+    Check the **Spoiled** option if the product was thrown away rather than used. This is recorded in the journal for reference.
+  </Step>
+  <Step title="Submit">
+    Click **Consume** to remove the items from stock.
+  </Step>
+</Steps>
+
+## Transferring
+
+The transfer page (`/transfer`) moves stock from one location to another.
+
+<Steps>
+  <Step title="Navigate to Transfer">
+    Go to **Stock** → **Transfer**.
+  </Step>
+  <Step title="Select the product">
+    Only products currently in stock are listed.
+  </Step>
+  <Step title="Select source and destination locations">
+    Choose where the stock is coming from and where it's going.
+  </Step>
+  <Step title="Submit">
+    Click **Transfer**. The stock entries move to the destination location; their best-before dates and other attributes are preserved.
+  </Step>
+</Steps>
+
+## Inventory
+
+The inventory page (`/inventory`) lets you set an exact stock level for a product, rather than adding or subtracting a specific amount. Use this for bulk corrections when you've done a physical count.
+
+Grocy calculates the difference between the current stock and the amount you enter, then creates the appropriate purchase or consume transaction to reconcile them.
+
+## Opening
+
+When you open a product (e.g. start using a jar of sauce), you can mark it as opened. Grocy updates the best-before date to today plus the product's "default best-before days after opening" value, so you track when an opened item will go bad.
+
+Use the **Open** action from the stock overview or the stock entries list.
+
+## Stock entries
+
+Every individual unit in stock is a stock entry. Navigate to **Stock** → **Stock entries** (`/stockentries`) to see all entries with their:
+
+- Best-before date
+- Purchase date
+- Location
+- Price paid
+- Shopping location (store)
+
+You can edit any individual stock entry directly — for example, to correct a best-before date you entered incorrectly. Each entry can also have a Grocycode label printed for it.
+
+## Stock journal
+
+The stock journal (`/stockjournal`) is a complete history of every transaction — every purchase, consume, transfer, inventory correction, and product-open event. By default it shows the last 6 months; you can filter by product or adjust the time window.
+
+A journal summary view (`/stockjournal/summary`) shows totals grouped by product and transaction type.
+
+## Price tracking
+
+When you purchase a product, you can record the price you paid and the shopping location (store). Grocy tracks this history per product. View the price history for a product via the API at `/api/stock/products/{productId}/price-history`.
+
+<Note>
+  Price tracking requires the `FEATURE_FLAG_STOCK_PRICE_TRACKING` feature flag to be enabled (it is on by default).
+</Note>
+
+## Grocycode labels
+
+Every product and every individual stock entry can have a Grocycode label. Grocycodes are either 1D (Code128) or 2D (DataMatrix) barcodes — configure which type you prefer with the `GROCYCODE_TYPE` setting.
+
+- **Product Grocycode** — links to the product. Scan it to quickly look up or act on that product.
+- **Stock entry Grocycode** — links to the specific stock entry, including its best-before date and other attributes. Use these to label individual packages.
+
+To print a label for a stock entry, go to **Stock entries**, find the entry, and use the **Print label** action. This requires a configured label printer webhook (`LABEL_PRINTER_WEBHOOK` setting).
+
+## Location content sheet
+
+The location content sheet (`/locationcontentsheet`) is a printable overview of every product stored in every location. Use it as a reference when organising a pantry or freezer. You can optionally include products that are currently out of stock.
+
+## Feature flags
+
+You can disable individual stock sub-features in `data/config.php`:
+
+| Setting | Default | Effect when `false` |
+|---|---|---|
+| `FEATURE_FLAG_STOCK_PRICE_TRACKING` | `true` | Hides price and shopping location fields |
+| `FEATURE_FLAG_STOCK_LOCATION_TRACKING` | `true` | Disables per-location tracking |
+| `FEATURE_FLAG_STOCK_BEST_BEFORE_DATE_TRACKING` | `true` | Hides best-before date fields |
+| `FEATURE_FLAG_STOCK_PRODUCT_OPENED_TRACKING` | `true` | Hides the "open" action |
+| `FEATURE_FLAG_STOCK_PRODUCT_FREEZING` | `true` | Hides freezing-related UI |

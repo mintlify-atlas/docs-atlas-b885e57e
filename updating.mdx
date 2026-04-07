@@ -1,0 +1,90 @@
+---
+title: "Updating Grocy"
+description: "How to update Grocy to the latest version"
+---
+
+Grocy offers two update methods: a manual file replacement and an automated shell script. Both approaches preserve your `data/` directory, which contains your database, configuration, and uploads.
+
+<Warning>
+  Database migrations only run between official releases. If you are running the `master` branch (the development version), you are responsible for handling migrations and other breaking changes yourself.
+</Warning>
+
+## Method 1: Manual update
+
+<Steps>
+  <Step title="Download the latest release">
+    Download the latest release archive from [releases.grocy.info/latest](https://releases.grocy.info/latest):
+
+    ```bash
+    wget https://releases.grocy.info/latest -O grocy-latest.zip
+    unzip grocy-latest.zip
+    ```
+  </Step>
+
+  <Step title="Overwrite the application files, keeping data/">
+    Copy all files from the new release into your installation directory, but do not touch the `data/` directory:
+
+    ```bash
+    rsync -av --exclude='data/' grocy-new/ /var/www/grocy/
+    ```
+
+    Alternatively, delete everything except `data/` and `update.sh`, then unpack the new release in its place.
+  </Step>
+
+  <Step title="Check config-dist.php for new options">
+    New releases sometimes introduce new configuration settings. Open `config-dist.php` and compare it with your `data/config.php`. Add any new settings you want to customise. Settings not present in `data/config.php` automatically use the defaults from `config-dist.php`.
+  </Step>
+
+  <Step title="Run database migrations">
+    Database migrations run automatically when you visit the root (`/`) route — clicking the logo in the top-left corner also triggers this. Grocy detects the version change and applies any pending schema migrations without any manual steps.
+  </Step>
+</Steps>
+
+## Method 2: update.sh script (Linux)
+
+Grocy ships with an `update.sh` script that automates the entire process, including creating a backup before it makes any changes.
+
+**Requirements:** `unzip` must be installed on your system.
+
+<Steps>
+  <Step title="Make the script executable">
+    ```bash
+    chmod +x update.sh
+    ```
+  </Step>
+
+  <Step title="Run the script">
+    ```bash
+    ./update.sh
+    ```
+
+    The script performs the following steps:
+
+    1. Creates a `.tgz` backup of the current installation (excluding `data/backups/`) in `data/backups/`.
+    2. Deletes all files except `data/` and `update.sh`.
+    3. Downloads the latest release from `https://releases.grocy.info/latest`.
+    4. Unpacks the release in place.
+  </Step>
+
+  <Step title="Review config-dist.php for new options">
+    After the script completes, check `config-dist.php` for any new settings and add them to `data/config.php` where appropriate.
+  </Step>
+
+  <Step title="Run database migrations">
+    Visit the root (`/`) route in your browser. Grocy detects the version change and runs any pending database migrations automatically.
+  </Step>
+</Steps>
+
+<Note>
+  The `update.sh` script automatically deletes backups older than 60 days from `data/backups/`.
+</Note>
+
+## Database migrations
+
+Grocy manages its own database schema. Migrations run automatically when you visit the root (`/`) route after an update — no manual SQL scripts or migration commands are needed.
+
+Migration is also triggered automatically if Grocy detects that the stored version number differs from the current release version.
+
+<Info>
+  Migrations are designed to work between official releases. Running the `master` branch requires you to manage schema changes manually.
+</Info>
